@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Search, X, ShieldAlert, ShieldCheck, Crown } from "lucide-react";
 import { useAdmin, type AdminUser } from "@/lib/admin";
-import { BlockDialog, StatusBadge } from "@/components/admin-ui";
+import { BlockDialog, StatusBadge, JourneyBar } from "@/components/admin-ui";
+import { useRouter } from "next/navigation";
 import { Button, Card, inputCls } from "@/components/ui";
 import { cn, formatBytes, relTime } from "@/lib/util";
 
@@ -11,6 +12,7 @@ type Filter = "all" | "active" | "blocked" | "premium" | "unconfirmed";
 
 export default function AdminUsers() {
   const { users } = useAdmin();
+  const router = useRouter();
   const [q, setQ] = useState(""); const [f, setF] = useState<Filter>("all"); const [sort, setSort] = useState<"joined" | "papers" | "seen">("joined");
   const [sel, setSel] = useState<AdminUser | null>(null); const [blocking, setBlocking] = useState<AdminUser | null>(null);
   const list = useMemo(() => users.filter((u) => {
@@ -30,8 +32,8 @@ export default function AdminUsers() {
 
   return (
     <div>
-      <h1 className="font-serif text-3xl font-semibold">Users</h1>
-      <p className="mt-1 text-sm text-ink-3">Search accounts, inspect usage, and block or unblock access.</p>
+      <h1 className="text-3xl font-semibold">Users</h1>
+      <p className="mt-1 text-sm text-ink-3">Click any account to see everything it does: timeline, workflow journey, library and sessions.</p>
       <div className="mt-6 flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or email" aria-label="Search users" className={cn(inputCls, "h-10 pl-9")} />{q && <button onClick={() => setQ("")} aria-label="Clear" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-ink-3"><X className="size-4" /></button>}</div>
         <select value={sort} onChange={(e) => setSort(e.target.value as "joined")} aria-label="Sort users" className={cn(inputCls.replace("w-full ", ""), "h-10 sm:w-48")}><option value="joined">Newest first</option><option value="seen">Last signed in</option><option value="papers">Most papers</option></select>
@@ -42,17 +44,17 @@ export default function AdminUsers() {
 
       <Card className="mt-4 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm">
+          <table className="w-full min-w-[820px] text-sm">
             <thead className="border-b border-line bg-stone/60 text-left text-xs uppercase tracking-wide text-ink-3">
-              <tr><th className="px-4 py-2.5 font-medium">User</th><th className="px-3 py-2.5 font-medium">Status</th><th className="px-3 py-2.5 font-medium">Plan</th><th className="px-3 py-2.5 text-right font-medium">Papers</th><th className="px-3 py-2.5 font-medium">Last sign-in</th><th className="px-4 py-2.5 text-right font-medium">Action</th></tr>
+              <tr><th className="px-4 py-2.5 font-medium">User</th><th className="px-3 py-2.5 font-medium">Status</th><th className="px-3 py-2.5 font-medium">Plan</th><th className="px-3 py-2.5 font-medium">Journey</th><th className="px-3 py-2.5 text-right font-medium">Papers</th><th className="px-3 py-2.5 font-medium">Last sign-in</th><th className="px-4 py-2.5 text-right font-medium">Action</th></tr>
             </thead>
             <tbody className="divide-y divide-line">
               {list.map((u) => (
-                <tr key={u.id} className={cn("cursor-pointer hover:bg-stone/50", u.blockedAt && "bg-rose-soft/30")} onClick={() => setSel(u)}>
-                  <td className="px-4 py-2.5"><button className="text-left" onClick={(e) => { e.stopPropagation(); setSel(u); }}><span className="flex items-center gap-1.5 font-medium">{u.name || "—"}{u.isAdmin && <Crown className="size-3.5 text-amber" aria-label="Admin" />}</span><span className="text-xs text-ink-3">{u.email}</span></button></td>
+                <tr key={u.id} className={cn("cursor-pointer hover:bg-stone/50", u.blockedAt && "bg-rose-soft/30")} onClick={() => router.push(`/admin/users/${u.id}`)}>
+                  <td className="px-4 py-2.5"><button className="text-left" onClick={(e) => { e.stopPropagation(); router.push(`/admin/users/${u.id}`); }}><span className="flex items-center gap-1.5 font-medium">{u.online && !u.blockedAt && <span className="size-2 rounded-full bg-mint" title="Online" />}{u.name || "—"}{u.isAdmin && <Crown className="size-3.5 text-amber" aria-label="Admin" />}</span><span className="text-xs text-ink-3">{u.email}</span></button></td>
                   <td className="px-3 py-2.5"><StatusBadge u={u} /></td>
                   <td className="px-3 py-2.5 capitalize">{u.plan}{u.subStatus === "past_due" && <span className="ml-1 text-xs text-amber">(past due)</span>}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{u.papers}</td>
+                  <td className="px-3 py-2.5"><JourneyBar reached={u.reachedStep} compact /></td><td className="px-3 py-2.5 text-right tabular-nums">{u.papers}</td>
                   <td className="px-3 py-2.5 text-ink-2">{u.lastSignInAt ? relTime(u.lastSignInAt) : "Never"}</td>
                   <td className="px-4 py-2.5 text-right">
                     {u.isAdmin && !u.blockedAt ? <span className="text-xs text-ink-3">Admin</span> :
@@ -62,7 +64,7 @@ export default function AdminUsers() {
                   </td>
                 </tr>
               ))}
-              {list.length === 0 && <tr><td colSpan={6} className="px-4 py-10 text-center text-ink-3">No users match.</td></tr>}
+              {list.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-ink-3">No users match.</td></tr>}
             </tbody>
           </table>
         </div>

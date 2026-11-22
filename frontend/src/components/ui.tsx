@@ -15,9 +15,9 @@ export function Button({ variant = "secondary", size = "md", className, ...p }: 
     <button
       {...p}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-[10px] font-medium transition-[background,box-shadow,color,transform] duration-150 active:translate-y-px disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap",
+        "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-[background,box-shadow,color,transform] duration-150 active:translate-y-px disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap",
         size === "sm" ? "h-8 px-3 text-[13px]" : "h-10 px-4 text-sm",
-        variant === "primary" && "bg-accent text-accent-ink shadow-sm hover:brightness-110",
+        variant === "primary" && "bg-accent text-accent-ink shadow-[0_1px_2px_rgb(21_128_61/0.3),inset_0_1px_0_rgb(255_255_255/0.15)] hover:brightness-110",
         variant === "secondary" && "bg-card text-ink border border-line hover:bg-stone shadow-[var(--shadow-card)]",
         variant === "ghost" && "text-ink-2 hover:bg-stone hover:text-ink",
         variant === "danger" && "bg-rose text-white hover:brightness-110",
@@ -97,7 +97,7 @@ export function Field({ label, error, hint, children, id }: { label: string; err
     </div>
   );
 }
-export const inputCls = "w-full rounded-[10px] border border-line bg-card px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft aria-[invalid=true]:border-rose";
+export const inputCls = "w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft aria-[invalid=true]:border-rose";
 
 /* ---------- Dialog ---------- */
 export function Dialog({ open, onClose, title, description, children, wide }: { open: boolean; onClose: () => void; title: string; description?: string; children: React.ReactNode; wide?: boolean }) {

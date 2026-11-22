@@ -14,18 +14,19 @@ import { StatusPill, Skeleton } from "./ui";
 import { WorkflowBadge } from "./workflow-badge";
 
 const NAV = [
-  { href: "/app", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/app/library", label: "Library", icon: Library },
-  { href: "/app/add", label: "Add paper", icon: Plus },
-  { href: "/app/collections", label: "Collections", icon: FolderKanban },
-  { href: "/app/views", label: "Saved views", icon: Bookmark },
-  { href: "/app/reminders", label: "Reminders", icon: Bell },
-  { href: "/app/shared", label: "Shared projects", icon: Users },
-  { href: "/app/export", label: "Cite & export", icon: Quote },
-  { href: "/app/workflow", label: "Workflow", icon: Workflow },
-  { href: "/app/plans", label: "Plans & billing", icon: Sparkles },
-  { href: "/app/settings", label: "Settings", icon: Settings },
+  { href: "/app", label: "Dashboard", icon: LayoutDashboard, group: "Get started" },
+  { href: "/app/add", label: "Add paper", icon: Plus, group: "Collect" },
+  { href: "/app/library", label: "Library", icon: Library, group: "Collect" },
+  { href: "/app/views", label: "Saved views", icon: Bookmark, group: "Organize" },
+  { href: "/app/collections", label: "Collections", icon: FolderKanban, group: "Organize" },
+  { href: "/app/reminders", label: "Reminders", icon: Bell, group: "Organize" },
+  { href: "/app/shared", label: "Shared projects", icon: Users, group: "Cite & share" },
+  { href: "/app/export", label: "Cite & export", icon: Quote, group: "Cite & share" },
+  { href: "/app/workflow", label: "Workflow", icon: Workflow, group: "Account" },
+  { href: "/app/plans", label: "Plans & billing", icon: Sparkles, group: "Account" },
+  { href: "/app/settings", label: "Settings", icon: Settings, group: "Account" },
 ];
+const GROUPS = [...new Set(NAV.map((n) => n.group))];
 
 const isActive = (path: string, href: string) => (href === "/app" ? path === "/app" : path.startsWith(href));
 
@@ -46,18 +47,25 @@ function SaveIndicator() {
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="space-y-0.5">
-      {NAV.map(({ href, label, icon: Icon }) => {
+    <nav aria-label="Main" className="space-y-5">
+      {GROUPS.map((g) => (
+        <div key={g}>
+          <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-ink-3">{g}</p>
+          <div className="space-y-0.5">
+      {NAV.filter((n) => n.group === g).map(({ href, label, icon: Icon }) => {
         const active = isActive(path, href);
         return (
           <Link key={href} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}
-            className={cn("relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors", active ? "text-ink" : "text-ink-2 hover:bg-stone hover:text-ink")}>
-            {active && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-lg border border-line bg-card shadow-[var(--shadow-card)]" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
-            <Icon className={cn("relative size-[18px]", active && "text-accent")} aria-hidden />
+            className={cn("relative flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors", active ? "text-accent" : "text-ink-2 hover:bg-stone hover:text-ink")}>
+            {active && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-lg bg-accent-soft" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+            <Icon className="relative size-[17px]" aria-hidden />
             <span className="relative">{label}</span>
           </Link>
         );
       })}
+          </div>
+        </div>
+      ))}
     </nav>
   );
 }
@@ -176,7 +184,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-card focus:px-3 focus:py-2">Skip to content</a>
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-stone/50 p-4 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-card p-4 lg:flex">
         <Link href="/app" className="mb-6 px-2"><Logo /></Link>
         <button onClick={() => setCmd(true)} className="mb-4 flex items-center gap-2 rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink-3 hover:text-ink">
           <Search className="size-4" aria-hidden /> Search<kbd className="ml-auto rounded border border-line px-1 text-[11px]">⌘K</kbd>
@@ -238,7 +246,7 @@ export function PageHeader({ title, description, actions, eyebrow, step }: { tit
     <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {(eyebrow || step) && <div className="mb-2 flex flex-wrap items-center gap-2">{step && <WorkflowBadge id={step} />}{eyebrow}</div>}
-        <h1 className="font-serif text-[28px] font-semibold leading-tight tracking-tight sm:text-3xl">{title}</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-tight sm:text-[28px]">{title}</h1>
         {description && <p className="mt-1 text-sm text-ink-3">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

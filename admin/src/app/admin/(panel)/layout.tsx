@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { LayoutDashboard, Users, Activity, CreditCard, ScrollText, LogOut, ShieldCheck, FlaskConical, Menu as MenuIcon, X, RefreshCw } from "lucide-react";
+import { LayoutDashboard, Users, Activity, Route, CreditCard, ScrollText, LogOut, ShieldCheck, FlaskConical, Menu as MenuIcon, X, RefreshCw } from "lucide-react";
 import { useAdmin } from "@/lib/admin";
 import { Logo } from "@/components/logo";
 import { Skeleton } from "@/components/ui";
@@ -12,7 +12,8 @@ import { cn } from "@/lib/util";
 const NAV = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/users", label: "Users", icon: Users },
-  { href: "/admin/activity", label: "Activity", icon: Activity },
+  { href: "/admin/activity", label: "Live activity", icon: Activity },
+  { href: "/admin/workflow", label: "Workflow", icon: Route },
   { href: "/admin/subscriptions", label: "Subscriptions", icon: CreditCard },
   { href: "/admin/audit", label: "Audit log", icon: ScrollText },
 ];
@@ -54,7 +55,7 @@ export default function AdminPanelLayout({ children }: { children: React.ReactNo
 
   return (
     <div className="flex min-h-dvh bg-paper text-ink">
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-stone/60 p-4 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-card p-4 lg:flex">
         <div className="mb-1 px-2"><Logo /></div>
         <p className="mb-6 px-2 text-[11px] font-semibold uppercase tracking-widest text-accent">Admin</p>
         <Nav />

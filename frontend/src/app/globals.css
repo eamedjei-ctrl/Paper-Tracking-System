@@ -3,40 +3,40 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --paper: #faf8f4;
-  --stone: #f1ede6;
+  --paper: #f6faf7;
+  --stone: #eef5f0;
   --card: #ffffff;
-  --ink: #1b1d26;
-  --ink-2: #4a4d5a;
-  --ink-3: #6e7180;
-  --line: #e4dfd5;
-  --accent: #3048d6;
-  --accent-soft: #e8ebfc;
+  --ink: #0c1a12;
+  --ink-2: #36473d;
+  --ink-3: #5f7267;
+  --line: #dfeae3;
+  --accent: #15803d;
+  --accent-soft: #e8f6ec;
   --accent-ink: #ffffff;
-  --mint: #0f8a63;
-  --mint-soft: #e2f4ec;
-  --amber: #a85f00;
-  --amber-soft: #fbf0dc;
-  --rose: #b4233c;
-  --rose-soft: #fbe6e9;
+  --mint: #0f766e;
+  --mint-soft: #e0f4f1;
+  --amber: #b45309;
+  --amber-soft: #fef3e2;
+  --rose: #e11d48;
+  --rose-soft: #ffe8ee;
 }
 .dark {
-  --paper: #14151b;
-  --stone: #1b1d25;
-  --card: #1f212b;
-  --ink: #eceae4;
-  --ink-2: #c3c1bb;
-  --ink-3: #9a9890;
-  --line: #2f323e;
-  --accent: #8c9bff;
-  --accent-soft: #262c52;
-  --accent-ink: #10132a;
-  --mint: #5fd3a6;
-  --mint-soft: #173328;
-  --amber: #f0b660;
-  --amber-soft: #3a2c14;
-  --rose: #ff8a9c;
-  --rose-soft: #3d1c22;
+  --paper: #0a120d;
+  --stone: #101b14;
+  --card: #13211a;
+  --ink: #ecf5ef;
+  --ink-2: #c2d3c8;
+  --ink-3: #8aa093;
+  --line: #22352a;
+  --accent: #4ade80;
+  --accent-soft: #163222;
+  --accent-ink: #062010;
+  --mint: #2dd4bf;
+  --mint-soft: #0d2e2a;
+  --amber: #fbbf24;
+  --amber-soft: #36290d;
+  --rose: #fb7185;
+  --rose-soft: #3a1520;
 }
 
 @theme inline {
@@ -57,11 +57,11 @@
   --color-rose: var(--rose);
   --color-rose-soft: var(--rose-soft);
   --font-sans: var(--font-sans-face);
-  --font-serif: var(--font-serif-face);
+  --font-serif: var(--font-sans-face);
   --font-mono: var(--font-mono-face);
-  --radius-card: 14px;
-  --shadow-card: 0 1px 2px rgb(27 29 38 / 0.04), 0 2px 8px rgb(27 29 38 / 0.04);
-  --shadow-lift: 0 2px 4px rgb(27 29 38 / 0.05), 0 10px 24px rgb(27 29 38 / 0.08);
+  --radius-card: 12px;
+  --shadow-card: 0 1px 2px rgb(15 18 34 / 0.05), 0 0 0 1px rgb(15 18 34 / 0.02);
+  --shadow-lift: 0 4px 6px -2px rgb(15 18 34 / 0.05), 0 16px 32px -8px rgb(15 18 34 / 0.12);
   --animate-shimmer: shimmer 1.4s ease-in-out infinite;
   @keyframes shimmer {
     0% { background-position: -200% 0; }
@@ -70,7 +70,9 @@
 }
 
 html { background: var(--paper); color: var(--ink); }
-body { font-family: var(--font-sans); }
+body { font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; }
+h1, h2, h3 { letter-spacing: -0.02em; }
+.bg-grid { background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 48px 48px; mask-image: radial-gradient(ellipse at top, black 30%, transparent 75%); }
 ::selection { background: var(--accent-soft); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 

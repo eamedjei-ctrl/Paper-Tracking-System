@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { ShieldCheck, AlertCircle, Loader2, FlaskConical, Lock, Activity, UserX } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { PasswordInput } from "@/components/auth-shell";
+import { PasswordInput } from "@/components/password-input";
 import { Button, inputCls } from "@/components/ui";
 import { useAdmin } from "@/lib/admin";
 import { cn } from "@/lib/util";
@@ -60,7 +60,7 @@ export default function AdminLogin() {
           <Button className="h-11 w-full" onClick={() => { enterDemo(); router.push("/admin"); }}><FlaskConical className="size-4" aria-hidden />Open admin demo</Button>
           <p className="mt-2 text-center text-xs text-ink-3">Demo uses fictional accounts, stored only in this browser.</p>
         </main>
-        <Link href="/" className="text-center text-xs text-ink-3 hover:text-ink">← Back to PaperTrail</Link>
+        <a href={process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"} className="text-center text-xs text-ink-3 hover:text-ink">← Back to PaperTrail</a>
       </div>
     </div>
   );
