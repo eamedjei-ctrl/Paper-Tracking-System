@@ -7,9 +7,13 @@ Secrets (passwords, API keys) live ONLY in .env, which is never committed to git
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]  # .../paper-tracker/backend
+
+# Only for development. The app refuses to start in production with this value.
+DEV_JWT_SECRET = "dev-only-insecure-secret-change-me"
 
 
 class Settings(BaseSettings):
@@ -29,6 +33,33 @@ class Settings(BaseSettings):
 
     # Which websites may call this API from a browser (CORS). Comma-separated.
     cors_origins: str = "http://localhost:3000"
+
+    # Address of the frontend; used to build links in invitation / password-reset messages.
+    frontend_url: str = "http://localhost:3000"
+
+    # --- Login tokens (Phase 2) ---
+    # JWT_SECRET signs access tokens. Anyone who knows it can forge logins, so in production
+    # set a long random value in .env:  python -c "import secrets; print(secrets.token_urlsafe(48))"
+    jwt_secret: str = DEV_JWT_SECRET
+    access_token_minutes: int = 15  # short-lived "entry pass" sent with every request
+    refresh_token_days: int = 7  # longer-lived token used only to get a new access token
+    trial_days: int = 14  # free trial length for new organizations
+    invitation_days: int = 7  # how long an invitation link stays valid
+    password_reset_minutes: int = 60  # how long a password-reset link stays valid
+    bcrypt_rounds: int = 12  # higher = slower to crack (and slower to check); tests use 4
+
+    # --- Rate limits (protect login/signup from password-guessing bots) ---
+    # Format: "<count>/<period>", e.g. "10/minute". RATE_LIMIT_ENABLED=false turns them off.
+    rate_limit_enabled: bool = True
+    rate_limit_login: str = "5/minute"
+    rate_limit_signup: str = "5/minute"
+    rate_limit_forgot_password: str = "5/minute"
+
+    @model_validator(mode="after")
+    def _refuse_dev_secret_in_production(self) -> "Settings":
+        if self.environment == "production" and self.jwt_secret == DEV_JWT_SECRET:
+            raise ValueError("JWT_SECRET must be set to a long random value in production")
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:

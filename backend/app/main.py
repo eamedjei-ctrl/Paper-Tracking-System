@@ -8,10 +8,11 @@ then open http://localhost:8000/docs
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1.routers import health
+from app.api.v1.routers import auth, health, invitations, organization, users
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import RequestIDMiddleware, setup_logging
+from app.core.rate_limit import register_rate_limiting
 
 settings = get_settings()
 setup_logging(settings.debug)
@@ -34,7 +35,12 @@ app.add_middleware(
 )
 
 register_exception_handlers(app)
+register_rate_limiting(app)
 
 # Every endpoint lives under /api/v1. A future /api/v2 can sit beside it without breaking old apps.
 API_V1 = "/api/v1"
 app.include_router(health.router, prefix=API_V1)
+app.include_router(auth.router, prefix=API_V1)
+app.include_router(organization.router, prefix=API_V1)
+app.include_router(users.router, prefix=API_V1)
+app.include_router(invitations.router, prefix=API_V1)

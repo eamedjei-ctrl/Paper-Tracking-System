@@ -14,3 +14,7 @@ select = ["E", "F", "I", "UP", "B"]
 testpaths = ["tests"]
 # Starlette warns that its TestClient will move from httpx to httpx2. Nothing for us to fix yet.
 filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's `x = Depends(...)` style is intended; tell ruff these calls are safe as defaults.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "app.core.permissions.require_role"]

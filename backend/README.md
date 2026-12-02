@@ -2,7 +2,12 @@
 
 Package tracking for an office's paperwork. This is the API (FastAPI + PostgreSQL).
 
-**Status: Phase 1 of 8** — project setup, config, database connection, health check.
+**Status: Phase 2 of 8** — accounts and security.
+
+- Phase 1 ✅ project setup, config, database connection, health check
+- Phase 2 ✅ signup (organization + owner, 14-day trial date), login, JWT access tokens,
+  rotating refresh tokens, logout, forgot/reset password, roles (owner > admin > staff > viewer),
+  user management, invitations, rate limiting, **tenant isolation** (one organization can never see another's data)
 
 ## Agreed decisions (amendments to the original spec)
 
@@ -26,11 +31,35 @@ app/
   core/logging.py         JSON logs + a request ID on every request
   db/base.py              shared columns: UUID id, created_at, updated_at, deleted_at
   db/session.py           database connection; get_db() for endpoints
-  api/v1/routers/health.py   GET /api/v1/health
-  models/ schemas/ repositories/ services/ workers/ integrations/   (filled in later phases)
+  core/security.py        password hashing (bcrypt), JWT access tokens, hashed random tokens
+  core/permissions.py     get_current_user, require_role("admin") (owner > admin > staff > viewer)
+  core/tenancy.py         Tenant = the caller's organization (explains how isolation works)
+  core/rate_limit.py      "5 tries per minute" limits on login / signup / forgot-password
+  db/base.py              shared columns: UUID id, created_at, updated_at, deleted_at
+  db/session.py           database connection; get_db() for endpoints
+  api/v1/routers/         HTTP endpoints: health, auth, organization, users, invitations
+  schemas/                request/response shapes (what JSON goes in and out)
+  services/               business rules (e.g. "can't remove the last owner")
+  repositories/           all database queries; base.py = TenantRepository (always filters by organization)
+  models/                 database tables, one file each: organization, user, refresh_token,
+                          password_reset_token, invitation
+  workers/ integrations/  (later phases)
 alembic/                  database migrations
 tests/                    pytest
 ```
+
+## Settings added in Phase 2 (.env)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `JWT_SECRET` | dev-only value | Signs login tokens. **Required in production** (app refuses to start without it). Make one: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `ACCESS_TOKEN_MINUTES` | 15 | Access token lifetime |
+| `REFRESH_TOKEN_DAYS` | 7 | Refresh token lifetime (rotated on every use) |
+| `FRONTEND_URL` | http://localhost:3000 | Used to build invitation / reset links |
+| `RATE_LIMIT_ENABLED` | true | `false` turns rate limits off (tests do this) |
+| `RATE_LIMIT_LOGIN` / `RATE_LIMIT_SIGNUP` / `RATE_LIMIT_FORGOT_PASSWORD` | 5/minute | Per IP address |
+
+Other fixed values (in `app/core/config.py`): trial 14 days, invitations valid 7 days, reset links 1 hour.
 
 ## Run it — option A: on your Mac, no Docker (SQLite)
 
@@ -69,7 +98,33 @@ In the browser: open http://localhost:8000/docs → **GET /api/v1/health** → *
 You should get `{"status": "ok", "database": "ok", "redis": "not_configured"}`
 (with Docker, `"redis": "ok"`).
 
-## Database migrations (you'll use these from Phase 2)
+## How to test in /docs (Phase 2 walkthrough)
+
+Start the server (`uvicorn app.main:app --reload`) and open http://localhost:8000/docs. Keep the
+terminal visible: invitation and password-reset links are printed there (no emails until Phase 6).
+
+1. **Sign up** — `POST /api/v1/auth/signup` → **Try it out**, body:
+   ```json
+   {"organization_name": "Kido Ltd", "tracking_prefix": "KIDO", "full_name": "Ama Mensah",
+    "email": "ama@example.com", "password": "password123"}
+   ```
+   → **Execute**. You get `access_token` and `refresh_token` (201).
+2. **Log in** — `POST /api/v1/auth/login` with `{"email": "ama@example.com", "password": "password123"}`.
+   Copy the `access_token` value (without the quotes).
+3. **Authorize** — click the green **Authorize** button (padlock, top right), paste the access token,
+   click **Authorize**, then **Close**. Every request now carries your login.
+   (Access tokens last 15 minutes; after that log in again or use `POST /auth/refresh`.)
+4. **Who am I** — `GET /api/v1/auth/me` → you, role `owner`, with your organization (see `trial_ends_at`).
+5. **Invite** — `POST /api/v1/invitations` with `{"email": "kofi@example.com", "role": "staff"}`.
+   The response has `invite_url`, and the server console prints a line `"message": "invitation link"`
+   with the same link. Copy the part after `token=`.
+6. **Accept** — `POST /api/v1/invitations/accept` (no login needed) with
+   `{"token": "<paste token>", "full_name": "Kofi Boateng", "password": "password123"}`.
+   Kofi now exists: check `GET /api/v1/users` (as Ama) — two users.
+7. Try the rules: log in as Kofi, **Authorize** with his token, then `GET /api/v1/users` → 403
+   (staff can't manage users); `PATCH /api/v1/organization` → 403.
+
+## Database migrations
 
 ```bash
 alembic revision --autogenerate -m "describe the change"   # after editing models

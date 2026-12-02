@@ -9,3 +9,8 @@ alembic>=1.13
 psycopg[binary]>=3.2      # PostgreSQL driver
 # Background jobs (used from Phase 6; /health already checks it)
 redis>=5.0
+# Auth (Phase 2): password hashing, login tokens, email checks, rate limiting
+bcrypt>=4.1               # agreed decision: bcrypt directly, not passlib
+pyjwt>=2.9
+email-validator>=2.1      # lets Pydantic check that emails look valid
+slowapi>=0.1.9            # "max 10 logins per minute" style limits
