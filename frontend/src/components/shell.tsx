@@ -76,7 +76,9 @@ function SidebarFooter() {
   const plan = effectivePlan(ws.plan, ws.subscriptionStatus);
   void saveState;
   const signOut = async () => {
-    exitDemo(); router.push("/");
+    if (mode === "demo") { exitDemo(); router.push("/"); return; }
+    await fetch("/api/auth/sign-out", { method: "POST" });
+    window.location.href = "/";
   };
   return (
     <div className="space-y-3 border-t border-line pt-4">
@@ -157,6 +159,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (mode === "signed_out") router.replace("/auth/sign-in?next=" + encodeURIComponent(path));
+    if (mode === "cloud" && !ws.profile.onboarded) router.replace("/onboarding");
   }, [mode, ws.profile.onboarded, router, path]);
 
   useEffect(() => {

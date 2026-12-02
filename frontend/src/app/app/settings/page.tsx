@@ -42,7 +42,9 @@ export default function Settings() {
 
   const deleteAccount = async () => {
     setBusy(true);
-    exitDemo(); router.push("/");
+    if (mode === "demo") { exitDemo(); router.push("/"); return; }
+    const r = await fetch("/api/account", { method: "DELETE" });
+    if (r.ok) window.location.href = "/?deleted=1"; else { setBusy(false); toast("Couldn't delete account. Please try again.", "error"); }
   };
 
   return (

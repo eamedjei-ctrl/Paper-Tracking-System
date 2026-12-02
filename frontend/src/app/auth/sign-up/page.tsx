@@ -2,13 +2,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { MailCheck } from "lucide-react";
-import { AuthShell } from "@/components/auth-shell";
+import { AuthShell, friendlyAuthError } from "@/components/auth-shell";
 import { Button, Field, inputCls } from "@/components/ui";
+import { supabaseBrowser } from "@/lib/supabase/browser";
+import { isSupabaseConfigured } from "@/lib/store";
 import { NOT_CONFIGURED } from "@/components/auth-shell";
 
 export default function SignUp() {
   const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [pw, setPw] = useState("");
-  const [errs, setErrs] = useState<Record<string, string>>({}); const busy = false; const sent = false;
+  const [errs, setErrs] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [sent, setSent] = useState(false);
   return (
     <AuthShell title={sent ? "Check your email" : "Start your library"} subtitle={sent ? undefined : "Free to start on the Standard plan."} footer={<>Already have an account? <Link href="/auth/sign-in" className="text-accent hover:underline">Sign in</Link></>}>
       {sent ? (
@@ -20,7 +22,12 @@ export default function SignUp() {
           if (!/^\S+@\S+\.\S+$/.test(email)) v.email = "Enter a valid email address.";
           if (pw.length < 8) v.pw = "Use at least 8 characters.";
           setErrs(v); if (Object.keys(v).length) return;
-          setErrs({ form: NOT_CONFIGURED });
+          if (!isSupabaseConfigured) { setErrs({ form: NOT_CONFIGURED }); return; }
+          setBusy(true);
+          const { data, error } = await supabaseBrowser().auth.signUp({ email, password: pw, options: { data: { name: name.trim() }, emailRedirectTo: `${location.origin}/auth/callback?next=/onboarding` } });
+          setBusy(false);
+          if (error) return setErrs({ form: friendlyAuthError(error.message) });
+          if (data.session) window.location.href = "/onboarding"; else setSent(true);
         }}>
           <Field label="Name (optional)" id="name"><input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={inputCls} /></Field>
           <Field label="Email" id="email" error={errs.email}><input id="email" type="email" autoComplete="email" aria-invalid={!!errs.email} value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} /></Field>

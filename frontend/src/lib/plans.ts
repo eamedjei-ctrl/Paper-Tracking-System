@@ -1,7 +1,8 @@
 import type { PlanId, SubscriptionStatus } from "./types";
 
 /**
- * Single source of truth for plan limits and features (simulated in the demo).
+ * Single source of truth for entitlements. Imported by server routes (authoritative)
+ * and by the client (only to explain limits — never to grant access).
  */
 export interface Entitlements {
   maxPapers: number | null;
