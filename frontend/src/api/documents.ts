@@ -30,6 +30,8 @@ export interface Doc {
   current_department_id: string | null;
   due_date: string | null; // "YYYY-MM-DD"
   is_overdue: boolean;
+  last_moved_at: string | null;
+  pending_movement_id: string | null; // set while a transfer is waiting to be confirmed
   created_at: string;
   updated_at: string;
 }

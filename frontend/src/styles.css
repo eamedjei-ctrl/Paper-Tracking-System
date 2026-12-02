@@ -154,3 +154,30 @@ fieldset.choices { border: 0; padding: 0; margin: 0; display: flex; gap: 18px; f
 .track { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 20px; }
 .track input { max-width: 300px; }
 .track-msg { color: var(--danger); font-size: 13px; }
+
+/* ---------- Transfers, inbox, notifications (Phase 4) ---------- */
+.topbar { gap: 8px; }
+.topbar select { flex: 1; min-width: 0; }
+.bell { position: relative; }
+.bell > button { position: relative; }
+.bell-count { background: var(--danger); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 6px; line-height: 16px; }
+.bell-panel { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: min(340px, calc(100vw - 32px)); max-height: 420px; overflow: auto; padding: 12px; font-size: 14px; font-weight: 400; }
+.topbar .bell-panel { left: auto; right: 0; }
+.bell-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.bell-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.bell-item { display: grid; gap: 2px; text-align: left; width: 100%; border: 0; font-weight: 400; justify-content: stretch; }
+.bell-item.unread { background: var(--accent-soft); }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.tabs button { border: 0; border-radius: 8px 8px 0 0; background: none; color: var(--ink-3); border-bottom: 2px solid transparent; }
+.tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+.movement { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+.movement-main { display: grid; gap: 2px; }
+.reject-form { min-width: min(320px, 100%); }
+.pending-box { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.timeline { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px solid var(--line); display: grid; gap: 16px; }
+.timeline li { position: relative; display: grid; gap: 2px; font-size: 14px; }
+.timeline li::before { content: ""; position: absolute; left: -25px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink-3); }
+.timeline li.tl-acknowledged::before { background: var(--accent); }
+.timeline li.tl-pending::before { background: var(--warn); }
+.timeline li.tl-rejected::before { background: var(--danger); }
+.tl-reason { color: var(--danger); }

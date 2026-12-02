@@ -12,10 +12,12 @@ import { RoleGate } from "./components/RoleGate";
 import { ToastProvider } from "./components/Toast";
 import AcceptInvite from "./pages/AcceptInvite";
 import Account from "./pages/Account";
+import AuditLog from "./pages/AuditLog";
 import Departments from "./pages/Departments";
 import DocumentDetail from "./pages/DocumentDetail";
 import Documents from "./pages/Documents";
 import ForgotPassword from "./pages/ForgotPassword";
+import Inbox from "./pages/Inbox";
 import Invitations from "./pages/Invitations";
 import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
@@ -48,6 +50,8 @@ export default function App() {
                 <Route path="/documents" element={<Documents />} />
                 <Route path="/documents/:id" element={<DocumentDetail />} />
                 <Route path="/departments" element={<Departments />} />
+                <Route path="/inbox" element={<Inbox />} />
+                <Route path="/audit" element={<RoleGate min="admin" redirect><AuditLog /></RoleGate>} />
                 <Route path="/users" element={<People />} />
                 <Route path="/invitations" element={<RoleGate min="admin" redirect><Invitations /></RoleGate>} />
                 <Route path="/organization" element={<Organization />} />

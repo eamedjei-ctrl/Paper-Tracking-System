@@ -7,14 +7,17 @@ import { useAuth } from "../auth/AuthContext";
 import type { Role } from "../api/types";
 import { atLeast, cap } from "../utils";
 import { Logo } from "./Logo";
+import { NotificationBell } from "./NotificationBell";
 import { TrackBox } from "./TrackBox";
 
 const NAV: { to: string; label: string; min?: Role; soon?: boolean }[] = [
   { to: "/", label: "Overview" },
+  { to: "/inbox", label: "Inbox" },
   { to: "/documents", label: "Documents" },
   { to: "/departments", label: "Departments" },
   { to: "/users", label: "People" },
   { to: "/invitations", label: "Invitations", min: "admin" },
+  { to: "/audit", label: "Audit log", min: "admin" },
   { to: "/organization", label: "Organization" },
   { to: "/account", label: "My account" },
 ];
@@ -37,6 +40,7 @@ export function Layout() {
         <div className="brand">
           <Logo />
           Paper Tracker
+          <span style={{ marginLeft: "auto" }}><NotificationBell /></span>
         </div>
         <nav className="nav" aria-label="Main">
           {items.map((n) => (
@@ -71,6 +75,7 @@ export function Layout() {
               </option>
             ))}
           </select>
+          <NotificationBell />
           <button className="small" onClick={signOut}>
             Sign out
           </button>
