@@ -54,16 +54,47 @@ class Settings(BaseSettings):
     rate_limit_login: str = "5/minute"
     rate_limit_signup: str = "5/minute"
     rate_limit_forgot_password: str = "5/minute"
+    rate_limit_public_track: str = "20/minute"
+
+    # --- Refresh-token cookies for the website (see app/core/auth_cookies.py) ---
+    refresh_cookie_name: str = "pt_refresh"
+    csrf_cookie_name: str = "pt_csrf"
+    # Secure = only sent over https. Always on in production; off by default in development
+    # because http://localhost isn't https.
+    cookie_secure: bool = False  # public tracking page, per IP address
+
+    # --- Phase 5: file storage, QR codes, public tracking ---
+    # Where uploaded files go: "local" (a folder on this computer) or "s3" (Amazon S3 / Cloudflare R2).
+    storage_backend: str = "local"
+    upload_dir: str = str(BACKEND_DIR / "uploads")  # for "local"
+    max_upload_mb: int = 10  # biggest attachment allowed
+    download_url_seconds: int = 300  # download links stop working after 5 minutes
+    # For "s3": R2 example endpoint https://<account>.r2.cloudflarestorage.com
+    s3_endpoint_url: str = ""
+    s3_bucket: str = ""
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    s3_region: str = "auto"
+    # The address of the PUBLIC frontend, put inside QR codes: <PUBLIC_APP_URL>/track/<number>.
+    # To scan with a phone during development, use your computer's Wi-Fi IP (see README).
+    public_app_url: str = "http://localhost:3000"
 
     @model_validator(mode="after")
     def _refuse_dev_secret_in_production(self) -> "Settings":
         if self.environment == "production" and self.jwt_secret == DEV_JWT_SECRET:
             raise ValueError("JWT_SECRET must be set to a long random value in production")
+        if "*" in self.cors_origins:
+            # We send cookies (credentials), so every allowed website must be named explicitly.
+            raise ValueError("CORS_ORIGINS can't contain '*'; list each frontend address")
         return self
 
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def cookies_secure(self) -> bool:
+        return self.cookie_secure or self.environment == "production"
 
     @property
     def is_sqlite(self) -> bool:

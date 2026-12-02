@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import Forbidden
@@ -10,8 +10,9 @@ from app.core.permissions import get_current_user, has_role, require_role
 from app.core.tenancy import Tenant, get_tenant
 from app.db.session import get_db
 from app.models.user import User
+from app.repositories.user import UserRepository
 from app.schemas.common import Page, PageParams
-from app.schemas.user import UserOut, UserUpdate
+from app.schemas.user import DirectoryEntry, UserOut, UserUpdate
 from app.services.user import UserService
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -20,6 +21,23 @@ router = APIRouter(prefix="/users", tags=["users"])
 @router.get("", response_model=Page[UserOut], dependencies=[Depends(require_role("admin"))])
 def list_users(params: PageParams = Depends(), db: Session = Depends(get_db), tenant: Tenant = Depends(get_tenant)):
     items, total = UserService(db, tenant).list(params.page, params.size)
+    return Page(items=items, total=total, page=params.page, size=params.size)
+
+
+@router.get("/directory", response_model=Page[DirectoryEntry], dependencies=[Depends(get_current_user)])
+def user_directory(
+    q: str | None = Query(None, description="Search by name"),
+    department_id: uuid.UUID | None = None,
+    params: PageParams = Depends(),
+    db: Session = Depends(get_db),
+    tenant: Tenant = Depends(get_tenant),
+):
+    """Everyone in your organization can use this (e.g. to choose who to transfer a document to).
+    Only ACTIVE users, and only name, role and department: no email or phone."""
+    rows, total = UserRepository(db, tenant).directory(
+        page=params.page, size=params.size, q=q, department_id=department_id
+    )
+    items = [DirectoryEntry(id=r[0], full_name=r[1], role=r[2], department_id=r[3], department_name=r[4]) for r in rows]
     return Page(items=items, total=total, page=params.page, size=params.size)
 
 

@@ -21,7 +21,8 @@ class LoginRequest(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str = Field(max_length=200)
+    # Leave out when using the refresh cookie (website); send it for apps that store it themselves.
+    refresh_token: str | None = Field(None, max_length=200)
 
 
 class TokenResponse(BaseModel):

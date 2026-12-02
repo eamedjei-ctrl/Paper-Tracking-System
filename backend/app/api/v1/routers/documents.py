@@ -45,21 +45,30 @@ def create_document(
 
 @router.get("", response_model=Page[DocumentOut])
 def list_documents(
-    q: str | None = Query(None, description="Search title, tracking number and description"),
-    status: DocumentStatus | None = None,
-    priority: DocumentPriority | None = None,
-    department_id: uuid.UUID | None = None,
-    holder_id: uuid.UUID | None = None,
-    document_type: str | None = None,
+    q: str | None = Query(None, description="Search title, description, tracking number and remarks"),
+    status: list[DocumentStatus] = Query([], description="Repeat for several: status=received&status=in_review"),
+    priority: list[DocumentPriority] = Query([]),
+    department_id: list[uuid.UUID] = Query([], description="Current department (repeatable)"),
+    holder_id: list[uuid.UUID] = Query([], description="Current holder (repeatable)"),
+    document_type: list[str] = Query([]),
+    created_by: list[uuid.UUID] = Query([]),
     created_from: date | None = Query(None, description="Created on or after this day (YYYY-MM-DD)"),
     created_to: date | None = Query(None, description="Created on or before this day (YYYY-MM-DD)"),
+    due_from: date | None = Query(None, description="Due on or after this day"),
+    due_to: date | None = Query(None, description="Due on or before this day"),
     overdue: bool | None = Query(None, description="true = only overdue documents"),
+    has_attachments: bool | None = None,
+    is_confidential: bool | None = None,
+    pending_transfer: bool | None = Query(None, description="true = a transfer is waiting to be acknowledged"),
+    held_by_me: bool | None = Query(None, description="true = documents you currently hold"),
+    my_department: bool | None = Query(None, description="true = documents currently in your department"),
     sort: DocumentSort = Query(DocumentSort.CREATED_AT_DESC, description="Newest first by default"),
     params: PageParams = Depends(),
     me: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     tenant: Tenant = Depends(get_tenant),
 ):
+    """Search and filter. Filters combine with AND; repeated values of one filter mean OR."""
     filters = DocumentFilters(
         q=q,
         status=status,
@@ -67,9 +76,17 @@ def list_documents(
         department_id=department_id,
         holder_id=holder_id,
         document_type=document_type,
+        created_by=created_by,
         created_from=created_from,
         created_to=created_to,
+        due_from=due_from,
+        due_to=due_to,
         overdue=overdue,
+        has_attachments=has_attachments,
+        is_confidential=is_confidential,
+        pending_transfer=pending_transfer,
+        held_by_me=held_by_me,
+        my_department=my_department,
     )
     items, total = DocumentService(db, tenant).list(me, filters, sort, params.page, params.size)
     return Page(items=items, total=total, page=params.page, size=params.size)

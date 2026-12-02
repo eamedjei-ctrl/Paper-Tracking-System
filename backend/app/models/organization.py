@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, String
+from sqlalchemy import BigInteger, Boolean, DateTime, String, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, Timestamps, UUIDPrimaryKey
@@ -22,3 +22,7 @@ class Organization(UUIDPrimaryKey, Timestamps, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # End of the free trial (14 days after signup). TODO(Phase 7): moves to the Subscription table.
     trial_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Phase 5: may the public look documents up by tracking number (GET /public/track/...)?
+    public_tracking_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # Phase 5: total size of all (non-deleted) attachments. Phase 7 enforces plan limits with it.
+    storage_bytes_used: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")

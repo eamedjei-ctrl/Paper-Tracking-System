@@ -2,7 +2,7 @@
 
 Package tracking for an office's paperwork. This is the API (FastAPI + PostgreSQL).
 
-**Status: Phase 4 of 8** — transfers, acknowledgement, movement history, audit log.
+**Status: Phase 5 of 8** — attachments, QR codes and labels, public tracking, advanced search.
 
 - Phase 1 ✅ project setup, config, database connection, health check
 - Phase 2 ✅ signup (organization + owner, 14-day trial date), login, JWT access tokens,
@@ -12,6 +12,10 @@ Package tracking for an office's paperwork. This is the API (FastAPI + PostgreSQ
   search / filters / sorting, overdue documents, confidential documents, audit log (written, not yet readable)
 - Phase 4 ✅ transfers (send → acknowledge / reject / cancel), movement history with times, in-app
   notifications, full audit log (with IP address and browser) readable by admins
+- Phase 5 ✅ attachments (PDF/JPG/PNG/DOCX checked by content, local or S3/R2 storage, signed 5-minute
+  download links), QR codes + printable labels (PNG and PDF, batch sheets), public tracking page,
+  advanced search (full-text incl. remarks, multi-value filters), users directory,
+  refresh token in an HttpOnly cookie (website) with CSRF protection
 
 ## Agreed decisions (amendments to the original spec)
 
@@ -31,6 +35,12 @@ Package tracking for an office's paperwork. This is the API (FastAPI + PostgreSQ
 | 12 | Who sees a document's audit trail (`/documents/{id}/audit`) | Anyone who may see the document | Same rules as the document itself (confidential stays hidden). The whole-organization log is admins only |
 | 13 | Failed logins in the audit log | Recorded only for emails that belong to an account | An unknown email belongs to no organization |
 | 14 | Pending recipient | May see the document while the transfer waits, even if confidential | They need to check what they're receiving; access ends if they reject it |
+| 15 | Archive/delete with a pending transfer | Refused (409): cancel the pending transfer first | Otherwise the recipient could acknowledge a document that no longer exists or is closed |
+| 16 | Search "remarks" | Transfer remarks + status-change remarks | Both are remarks people type about a document |
+| 17 | Full-text search | PostgreSQL `simple` dictionary (no English word-stemming) + a "contains" match | Works for names, local words and tracking numbers; part of a word still matches |
+| 18 | Public tracking timeline | Status changes only (date + status), from the audit log | Never names or remarks |
+| 19 | Labels for confidential documents | Show "Confidential" instead of the title | A label is readable by anyone who sees the paper |
+| 20 | Download links | `GET /attachments/{id}/download` returns `{url, expires_in}`; open the url | Same for local and S3/R2; the link expires after 5 minutes |
 
 ## Folder map
 
@@ -47,8 +57,12 @@ app/
   core/tenancy.py         Tenant = the caller's organization (explains how isolation works)
   core/rate_limit.py      "5 tries per minute" limits on login / signup / forgot-password
   core/request_context.py the caller's IP address + browser for the current request (used by the audit log)
+  core/filetypes.py       recognise PDF/JPG/PNG/DOCX by their first bytes ("magic bytes")
+  core/auth_cookies.py    refresh-token cookie + CSRF double-submit check
+  integrations/storage.py LocalStorage / S3Storage (why files aren't in the database is explained there)
   api/v1/routers/         HTTP endpoints: health, auth, organization, users, invitations,
-                          departments, documents, movements, notifications, audit_logs
+                          departments, documents, movements, notifications, audit_logs,
+                          attachments, qr, public (tracking without login)
   schemas/                request/response shapes (what JSON goes in and out)
   services/               business rules (e.g. "can't remove the last owner")
     tracking.py           tracking numbers + how duplicates are prevented (row lock)
@@ -56,12 +70,14 @@ app/
     audit.py              log_action(): writes "who did what" rows (list of all actions inside)
     movement.py           transfer / acknowledge / reject / cancel, history + time calculations
     notifications.py      notify() + channels (in-app today; email/SMS plug in here in Phase 6)
+    attachment.py         upload / list / download link / delete rules
+    qr.py                 QR codes, sticker image, label PDFs
     department.py, document.py   the rules for each
   repositories/           all database queries; base.py = TenantRepository (always filters by organization)
     document.py           visible_query(): WHO MAY SEE WHICH DOCUMENT (the only place these rules live)
   models/                 database tables, one file each: organization, user, refresh_token,
                           password_reset_token, invitation, department, document,
-                          tracking_counter, audit_log (read-only guard), movement, notification
+                          tracking_counter, audit_log (read-only guard), movement, notification, attachment
   workers/ integrations/  (later phases)
 alembic/                  database migrations
 tests/                    pytest
@@ -241,6 +257,71 @@ nobody is told about a transfer that didn't happen. (`app/services/movement.py` 
 Entries are written by `log_action()` in the same transaction as the change they describe. The API has
 only GET endpoints for them, and `app/models/audit_log.py` makes SQLAlchemy refuse to update or delete
 an entry, so even a programming mistake can't rewrite history.
+
+## How to test in /docs (Phase 5 walkthrough)
+
+Log in as the owner and **Authorize**. Create a document first (`POST /documents`) and copy its `id`
+and `tracking_number`.
+
+1. **Attach a file** — `POST /api/v1/documents/{document_id}/attachments` → **Try it out** → choose a
+   PDF, JPG, PNG or Word (.docx) file → **Execute** (201). Max 10 MB.
+   Try renaming a program (e.g. `something.exe`) to `.pdf` and uploading it: **400 file_type_not_allowed**,
+   because the file's contents are checked, not its name.
+2. **List / download** — `GET /documents/{id}/attachments`, then `GET /attachments/{attachment_id}/download`
+   → `{"url": ..., "expires_in": 300}`. Paste the url into a new browser tab: the file downloads.
+   After 5 minutes the same url gives 404. `DELETE /attachments/{id}` removes it (uploader or admin).
+3. **QR code** — `GET /documents/{id}/qr` shows the QR image right in /docs. Add `label=true` for a
+   sticker (QR + tracking number + organization + title). Scan it with your phone camera (see below).
+4. **Label PDF** — `GET /documents/{id}/qr/label.pdf` (one label), or `POST /documents/qr/batch` with
+   `{"document_ids": ["<id1>", "<id2>"]}` → one A4 sheet, 12 labels per page. Click **Download file**.
+5. **Public tracking (no login)** — click **Authorize** → **Logout** (or use a private window), then
+   `GET /api/v1/public/track/{tracking_number}`: status, organization, current department and a timeline
+   of status changes. No staff names, no remarks. A confidential document shows only number, status and
+   last update. Organizations can switch this off: `PATCH /organization {"public_tracking_enabled": false}`.
+   Max 20 lookups per minute per IP.
+6. **Advanced search** — `GET /api/v1/documents` with e.g. `q=signature` (also finds remarks),
+   `status=received&status=in_review` (repeat a filter for "any of"), `has_attachments=true`,
+   `pending_transfer=true`, `held_by_me=true`, `my_department=true`, `created_by=<user id>`,
+   `is_confidential=false`, `due_from=2026-12-01&due_to=2026-12-31`.
+7. **Users directory** — `GET /api/v1/users/directory?q=ama` works for every role (staff and viewers
+   too): only active users, with name, role and department. No emails or phone numbers. Use it to
+   pick a transfer recipient.
+
+### Scanning QR codes with your phone (development)
+
+The QR code contains `PUBLIC_APP_URL/track/<number>`. On a phone, `localhost` means the phone itself,
+so use your Mac's Wi-Fi address instead:
+
+1. Find it: `ipconfig getifaddr en0` (e.g. `192.168.1.20`).
+2. In `backend/.env`: `PUBLIC_APP_URL=http://192.168.1.20:3000` and add it to CORS:
+   `CORS_ORIGINS=http://localhost:3000,http://192.168.1.20:3000`. Restart the backend.
+3. Start the frontend so the phone can reach it: `npm run dev -- --host`.
+4. Phone and Mac on the same Wi-Fi. Scan → the public tracking page opens.
+   (If it doesn't load, allow incoming connections in the macOS firewall.)
+
+### Files: local folder or S3 / Cloudflare R2
+
+`STORAGE_BACKEND=local` (default) saves files in `backend/uploads/` (ignored by git). For production set
+`STORAGE_BACKEND=s3` plus `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`
+(see `.env.example`). Only the file's details live in the database; `app/integrations/storage.py` explains why.
+
+## For the frontend developer: login cookies (refresh token)
+
+- `POST /auth/login`, `/auth/signup`, `/invitations/accept` and `/auth/refresh` return the tokens in the
+  JSON body **and** set two cookies:
+  - `pt_refresh`: the refresh token. **HttpOnly** (JavaScript can't read it), `SameSite=Lax`,
+    `Path=/api/v1/auth`, lasts 7 days, `Secure` in production.
+  - `pt_csrf`: a random value JavaScript CAN read (also sent in the `X-CSRF-Token` response header).
+- Keep the **access token in memory only** (not localStorage). When it expires (15 min) or on page load:
+  `fetch("/api/v1/auth/refresh", {method: "POST", credentials: "include", headers: {"X-CSRF-Token": <pt_csrf value>}})`
+  with **no body** → new access token; both cookies are replaced (the refresh token rotates).
+- Logout: `POST /api/v1/auth/logout` the same way (credentials + `X-CSRF-Token`) → cookies cleared.
+- Missing or wrong `X-CSRF-Token` with cookie-based refresh/logout → **403 csrf_failed**. This stops other
+  websites from using your browser's cookies ("CSRF").
+- Every request must use `credentials: "include"` (axios: `withCredentials: true`) for cookies to be sent.
+  CORS only allows the origins listed in `CORS_ORIGINS` (never `*`).
+- Apps without cookies can still send `{"refresh_token": "..."}` in the body, exactly as before.
+- Settings: `REFRESH_COOKIE_NAME`, `CSRF_COOKIE_NAME`, `COOKIE_SECURE` (see `.env.example`).
 
 ## Database migrations
 

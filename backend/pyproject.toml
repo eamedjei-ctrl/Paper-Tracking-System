@@ -17,4 +17,4 @@ filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI's `x = Depends(...)` style is intended; tell ruff these calls are safe as defaults.
-extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "app.core.permissions.require_role"]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.File", "app.core.permissions.require_role"]

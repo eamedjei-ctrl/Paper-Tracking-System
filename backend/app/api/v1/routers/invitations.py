@@ -5,6 +5,7 @@ import uuid
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
+from app.core.auth_cookies import set_auth_cookies
 from app.core.permissions import require_role
 from app.core.tenancy import Tenant, get_tenant
 from app.db.session import get_db
@@ -37,9 +38,11 @@ def list_invitations(
 
 
 @router.post("/accept", response_model=TokenResponse, status_code=201)
-def accept(data: InvitationAccept, db: Session = Depends(get_db)):
+def accept(data: InvitationAccept, response: Response, db: Session = Depends(get_db)):
     """Public: the invited person sets their name and password and is logged in."""
-    return accept_invitation(db, data)
+    tokens = accept_invitation(db, data)
+    set_auth_cookies(response, tokens.refresh_token)  # logged in straight away (website cookie)
+    return tokens
 
 
 @router.delete("/{invitation_id}", status_code=204)

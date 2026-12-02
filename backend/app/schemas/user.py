@@ -39,3 +39,14 @@ class UserUpdate(BaseModel):
     role: UserRole | None = None
     department_id: uuid.UUID | None = None
     is_active: bool | None = None
+
+
+class DirectoryEntry(BaseModel):
+    """GET /users/directory: just enough to pick a person (e.g. a transfer recipient).
+    Deliberately NO email, phone or other personal details."""
+
+    id: uuid.UUID
+    full_name: str
+    role: UserRole
+    department_id: uuid.UUID | None
+    department_name: str | None

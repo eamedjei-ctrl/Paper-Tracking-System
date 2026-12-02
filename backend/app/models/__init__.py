@@ -1,6 +1,7 @@
 """Every model must be imported here, so Alembic sees all tables when it builds migrations."""
 
 from app.db.base import Base  # noqa: F401
+from app.models.attachment import Attachment  # noqa: F401
 from app.models.audit_log import AuditLog  # noqa: F401
 from app.models.department import Department  # noqa: F401
 from app.models.document import Document  # noqa: F401

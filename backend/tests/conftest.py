@@ -8,6 +8,10 @@ os.environ["REDIS_URL"] = ""
 os.environ["ENVIRONMENT"] = "test"
 os.environ["RATE_LIMIT_ENABLED"] = "false"  # tests log in many times quickly
 os.environ["BCRYPT_ROUNDS"] = "4"  # fast hashing in tests (real default is 12)
+os.environ["STORAGE_BACKEND"] = "local"
+os.environ["UPLOAD_DIR"] = os.path.join(tempfile.mkdtemp(), "uploads")  # throwaway upload folder
+os.environ["PUBLIC_APP_URL"] = "https://track.example.com"
+os.environ["MAX_UPLOAD_MB"] = "1"  # small, so the "too big" test is fast
 os.environ["JWT_SECRET"] = "test-secret-that-is-long-enough-for-hs256-signing"
 
 import pytest  # noqa: E402

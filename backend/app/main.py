@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.routers import (
+    attachments,
     audit_logs,
     auth,
     departments,
@@ -18,6 +19,8 @@ from app.api.v1.routers import (
     movements,
     notifications,
     organization,
+    public,
+    qr,
     users,
 )
 from app.core.config import get_settings
@@ -41,8 +44,9 @@ app.add_middleware(
     allow_origins=settings.cors_origin_list,  # only our frontend may call the API from a browser
     allow_credentials=True,
     allow_methods=["*"],
-    allow_headers=["*"],
-    expose_headers=["X-Request-ID"],
+    # Explicit list (with credentials, browsers want specific headers). X-CSRF-Token: see auth_cookies.py
+    allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "X-Request-ID"],
+    expose_headers=["X-Request-ID", "X-CSRF-Token", "Content-Disposition"],
 )
 
 register_exception_handlers(app)
@@ -56,7 +60,10 @@ app.include_router(organization.router, prefix=API_V1)
 app.include_router(users.router, prefix=API_V1)
 app.include_router(invitations.router, prefix=API_V1)
 app.include_router(departments.router, prefix=API_V1)
+app.include_router(qr.router, prefix=API_V1)
 app.include_router(documents.router, prefix=API_V1)
 app.include_router(movements.router, prefix=API_V1)
 app.include_router(notifications.router, prefix=API_V1)
 app.include_router(audit_logs.router, prefix=API_V1)
+app.include_router(attachments.router, prefix=API_V1)
+app.include_router(public.router, prefix=API_V1)

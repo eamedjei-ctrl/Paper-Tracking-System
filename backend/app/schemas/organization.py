@@ -23,6 +23,8 @@ class OrganizationOut(BaseModel):
     timezone: str
     is_active: bool
     trial_ends_at: datetime | None
+    public_tracking_enabled: bool
+    storage_bytes_used: int
     created_at: datetime
 
 
@@ -34,6 +36,7 @@ class OrganizationUpdate(BaseModel):
     phone: str | None = Field(None, max_length=30)
     email: EmailStr | None = None
     timezone: str | None = None
+    public_tracking_enabled: bool | None = None  # turn the public tracking page on/off
 
     @field_validator("timezone")
     @classmethod

@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
+from app.core.auth_cookies import clear_auth_cookies, refresh_token_from, set_auth_cookies
 from app.core.config import get_settings
 from app.core.permissions import get_current_user
 from app.core.rate_limit import limiter
@@ -25,27 +26,43 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/signup", response_model=TokenResponse, status_code=201)
 @limiter.limit(lambda: get_settings().rate_limit_signup)
-def signup(request: Request, data: SignupRequest, db: Session = Depends(get_db)):
-    """Create a new organization and its owner account. Returns login tokens."""
-    return AuthService(db).signup(data)
+def signup(request: Request, response: Response, data: SignupRequest, db: Session = Depends(get_db)):
+    """Create a new organization and its owner account. Returns login tokens
+    (and sets the refresh-token cookie for the website)."""
+    tokens = AuthService(db).signup(data)
+    set_auth_cookies(response, tokens.refresh_token)
+    return tokens
 
 
 @router.post("/login", response_model=TokenResponse)
 @limiter.limit(lambda: get_settings().rate_limit_login)
-def login(request: Request, data: LoginRequest, db: Session = Depends(get_db)):
-    return AuthService(db).login(data.email, data.password)
+def login(request: Request, response: Response, data: LoginRequest, db: Session = Depends(get_db)):
+    """Returns tokens in the body AND sets the HttpOnly refresh cookie (+ CSRF cookie)."""
+    tokens = AuthService(db).login(data.email, data.password)
+    set_auth_cookies(response, tokens.refresh_token)
+    return tokens
 
 
 @router.post("/refresh", response_model=TokenResponse)
-def refresh(data: RefreshRequest, db: Session = Depends(get_db)):
-    """Swap your refresh token for a new access + refresh token. The old refresh token stops working."""
-    return AuthService(db).refresh(data.refresh_token)
+def refresh(request: Request, response: Response, data: RefreshRequest | None = None, db: Session = Depends(get_db)):
+    """Swap your refresh token for a new access + refresh token. The old refresh token stops working.
+
+    Website: send NO body; the refresh cookie is used, and the X-CSRF-Token header must equal the
+    pt_csrf cookie. Apps: send {"refresh_token": "..."} as before."""
+    raw = refresh_token_from(request, data.refresh_token if data else None)
+    tokens = AuthService(db).refresh(raw)
+    set_auth_cookies(response, tokens.refresh_token)  # the rotated token replaces the cookie
+    return tokens
 
 
 @router.post("/logout", status_code=204)
-def logout(data: RefreshRequest, db: Session = Depends(get_db)):
-    AuthService(db).logout(data.refresh_token)
-    return Response(status_code=204)
+def logout(request: Request, data: RefreshRequest | None = None, db: Session = Depends(get_db)):
+    """End this login session and clear the cookies. Cookie mode needs the X-CSRF-Token header."""
+    raw = refresh_token_from(request, data.refresh_token if data else None)
+    AuthService(db).logout(raw)
+    response = Response(status_code=204)
+    clear_auth_cookies(response)
+    return response
 
 
 @router.post("/forgot-password", response_model=Message)

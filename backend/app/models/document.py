@@ -3,7 +3,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, String, Text, and_
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, String, Text, and_, func, literal_column
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -14,6 +14,20 @@ from app.models.enums import CLOSED_STATUSES, DocumentPriority, DocumentStatus, 
 def today() -> date:
     """Today's date (UTC). One function, so tests can pretend it's another day."""
     return utcnow().date()
+
+
+def search_vector_sql():
+    """PostgreSQL full-text "search vector" of a document: its title, description and tracking
+    number broken into words. 'simple' = no English stemming, which suits names and numbers.
+    The GIN index below is built on EXACTLY this expression, so searches can use it."""
+    text = (
+        func.coalesce(literal_column("title"), "")
+        + " "
+        + func.coalesce(literal_column("description"), "")
+        + " "
+        + literal_column("tracking_number")
+    )
+    return func.to_tsvector(literal_column("'simple'"), text)
 
 
 class Document(UUIDPrimaryKey, Timestamps, SoftDelete, Base):
@@ -47,6 +61,8 @@ class Document(UUIDPrimaryKey, Timestamps, SoftDelete, Base):
         Index("ix_documents_org_holder", "organization_id", "current_holder_id"),
         Index("ix_documents_org_created", "organization_id", "created_at"),
         Index("ix_documents_org_due", "organization_id", "due_date"),
+        # Full-text search index (PostgreSQL only; SQLite has no tsvector). See search_vector().
+        Index("ix_documents_search_fts", search_vector_sql(), postgresql_using="gin").ddl_if(dialect="postgresql"),
     )
 
     @hybrid_property

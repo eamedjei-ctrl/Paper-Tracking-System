@@ -18,6 +18,15 @@ if config.config_file_name:
     fileConfig(config.config_file_name)
 target_metadata = Base.metadata
 
+# Indexes Alembic can't compare reliably (expression indexes: the database reports the
+# expression in a slightly different text form, so Alembic would think it changed every time).
+# They are created by hand in their migration; autogenerate/check simply skip them.
+SKIP_COMPARE = {"ix_documents_search_fts"}
+
+
+def include_object(obj, name, type_, reflected, compare_to) -> bool:
+    return not (type_ == "index" and name in SKIP_COMPARE)
+
 
 def run_offline() -> None:
     context.configure(
@@ -36,7 +45,13 @@ def run_online() -> None:
     )
     with engine.connect() as conn:
         # render_as_batch lets migrations alter columns on SQLite too
-        context.configure(connection=conn, target_metadata=target_metadata, render_as_batch=True, compare_type=True)
+        context.configure(
+            connection=conn,
+            target_metadata=target_metadata,
+            render_as_batch=True,
+            compare_type=True,
+            include_object=include_object,
+        )
         with context.begin_transaction():
             context.run_migrations()
 
