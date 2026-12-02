@@ -7,12 +7,13 @@ import { sampleWorkspace, emptyWorkspace } from "./sample";
 import { entitlementsFor, type Entitlements } from "./plans";
 import type { Op } from "./ops";
 import { uid, now } from "./util";
+import { api as backend, getToken, isBackendConfigured } from "./api";
 
 export type Mode = "loading" | "demo" | "cloud" | "signed_out";
 export type SaveState = "idle" | "saving" | "saved" | "error";
 
 const DEMO_KEY = "papertrail-demo-v1";
-export const isSupabaseConfigured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+export { isBackendConfigured } from "./api";
 
 export class LimitError extends Error {}
 
@@ -90,9 +91,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   wsRef.current = ws;
 
   const load = useCallback(async () => {
-    if (isSupabaseConfigured) {
+    if (isBackendConfigured && getToken()) {
       try {
-        const r = await fetch("/api/workspace", { cache: "no-store" });
+        const r = await backend("/api/workspace", { cache: "no-store" });
         if (r.ok) {
           const j = await r.json();
           setWs(j.workspace); setUserEmail(j.email); setMode("cloud");
@@ -139,7 +140,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (modeRef.current !== "cloud") { setSaveState("saved"); return; }
     setSaveState("saving");
     try {
-      const r = await fetch("/api/ops", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ops }) });
+      const r = await backend("/api/ops", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ops }) });
       if (!r.ok) {
         const j = await r.json().catch(() => ({}));
         throw new Error(j.error || "Couldn't save");

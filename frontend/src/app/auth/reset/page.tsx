@@ -3,8 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { AuthShell } from "@/components/auth-shell";
 import { Button, Field, inputCls } from "@/components/ui";
-import { supabaseBrowser } from "@/lib/supabase/browser";
-import { isSupabaseConfigured } from "@/lib/store";
+import { apiJson, isBackendConfigured } from "@/lib/api";
 import { NOT_CONFIGURED } from "@/components/auth-shell";
 
 export default function Reset() {
@@ -15,11 +14,11 @@ export default function Reset() {
         <form noValidate className="space-y-4" onSubmit={async (e) => {
           e.preventDefault(); setErr("");
           if (!/^\S+@\S+\.\S+$/.test(email)) return setErr("Enter a valid email address.");
-          if (!isSupabaseConfigured) { setErr(NOT_CONFIGURED); return; }
+          if (!isBackendConfigured) { setErr(NOT_CONFIGURED); return; }
           setBusy(true);
-          const { error } = await supabaseBrowser().auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/auth/callback?next=/auth/update-password` });
+          try { await apiJson("/api/auth/reset", { email: email.trim() }); }
+          catch (err) { setBusy(false); return setErr((err as Error).message); }
           setBusy(false);
-          if (error && /rate/i.test(error.message)) return setErr("Too many requests. Please wait a minute.");
           setDone(true);
         }}>
           <Field label="Email" id="email" error={err}><input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} /></Field>

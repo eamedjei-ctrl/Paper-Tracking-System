@@ -1,4 +1,5 @@
 "use client";
+import { api, setToken } from "@/lib/api";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Trash2, RotateCcw } from "lucide-react";
@@ -43,8 +44,8 @@ export default function Settings() {
   const deleteAccount = async () => {
     setBusy(true);
     if (mode === "demo") { exitDemo(); router.push("/"); return; }
-    const r = await fetch("/api/account", { method: "DELETE" });
-    if (r.ok) window.location.href = "/?deleted=1"; else { setBusy(false); toast("Couldn't delete account. Please try again.", "error"); }
+    const r = await api("/api/account", { method: "DELETE" });
+    if (r.ok) { setToken(null); window.location.href = "/?deleted=1"; } else { setBusy(false); toast("Couldn't delete account. Please try again.", "error"); }
   };
 
   return (

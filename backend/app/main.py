@@ -10,13 +10,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import errors, models  # noqa: F401  (importing models registers the tables)
 from .config import get_settings
-from .database import Base, engine
+from .database import engine, migrate
 from .routers import account, admin, auth, billing, doi, ops, papers, upload, workspace
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    Base.metadata.create_all(engine)  # creates any missing tables (use Alembic once you have real data)
+    migrate()  # applies any new Alembic migrations (see migrations/)
     get_settings().upload_dir.mkdir(parents=True, exist_ok=True)
     yield
 

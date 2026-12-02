@@ -1,4 +1,5 @@
 "use client";
+import { api } from "@/lib/api";
 
 import { Suspense, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -97,7 +98,7 @@ function DoiLookup() {
     if (!/^10\.\S+\/\S+$/.test(clean)) { setState("error"); setErr("That doesn't look like a DOI. DOIs start with 10. and contain a slash."); return; }
     setState("loading");
     try {
-      const r = await fetch(`/api/doi?doi=${encodeURIComponent(clean)}`);
+      const r = await api(`/api/doi?doi=${encodeURIComponent(clean)}`);
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Lookup failed");
       // Merge: fetched values only fill fields the user hasn't typed into

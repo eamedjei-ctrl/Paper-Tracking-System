@@ -1,4 +1,5 @@
 "use client";
+import { api, authHeaders, API_URL } from "@/lib/api";
 import { useRef, useState } from "react";
 import { FileText, Upload, ExternalLink, Trash2, AlertTriangle } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -38,7 +39,8 @@ export function PdfPanel({ paper }: { paper: Paper }) {
     setProgress(0);
     const fd = new FormData(); fd.append("file", f); fd.append("paperId", paper.id);
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/upload");
+    xhr.open("POST", `${API_URL}/api/upload`);
+    Object.entries(authHeaders()).forEach(([k, v]) => xhr.setRequestHeader(k, v));
     xhr.upload.onprogress = (e) => e.lengthComputable && setProgress(Math.round((e.loaded / e.total) * 100));
     xhr.onload = async () => {
       setProgress(null);
@@ -60,14 +62,14 @@ export function PdfPanel({ paper }: { paper: Paper }) {
       if (u) window.open(u, "_blank", "noopener"); else setErr("Demo PDFs are kept only for the browser session in which they were attached. Attach it again to view.");
       return;
     }
-    const r = await fetch(`/api/upload?paperId=${paper.id}`);
+    const r = await api(`/api/upload?paperId=${paper.id}`);
     const j = await r.json();
     if (r.ok) window.open(j.url, "_blank", "noopener"); else setErr(j.error || "Couldn't open PDF");
   };
 
   const remove = async () => {
     if (mode === "cloud") {
-      const r = await fetch(`/api/upload?paperId=${paper.id}`, { method: "DELETE" });
+      const r = await api(`/api/upload?paperId=${paper.id}`, { method: "DELETE" });
       if (!r.ok) return setErr("Couldn't remove the PDF.");
     }
     demoBlobs.delete(paper.id);

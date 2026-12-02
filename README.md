@@ -6,12 +6,26 @@ A research-paper tracking workspace for graduate students, researchers, lecturer
 
 ```
 papertrail/
-├── frontend/   ← Next.js app (UI, demo mode). See frontend/README.md
+├── frontend/   ← Next.js app (UI). See frontend/README.md
+├── backend/    ← Python API: FastAPI + SQLite/PostgreSQL. See backend/README.md
 ├── admin/      ← Standalone admin panel (frontend only). See admin/README.md
 └── docs/       ← PaperTrail-Workflow.pdf (user flow + system flow)
 ```
 
+## Run the backend
+
+```bash
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000   # API docs: http://localhost:8000/docs
+```
+
 ## Run the frontend
+
+Copy `frontend/.env.example` to `frontend/.env.local` (it points at the backend on port 8000).
+Without `NEXT_PUBLIC_API_URL` the app runs in demo mode only.
+
 
 ```bash
 cd frontend

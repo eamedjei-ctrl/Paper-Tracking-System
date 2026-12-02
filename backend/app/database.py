@@ -28,3 +28,15 @@ def get_db() -> Iterator[Session]:
         yield db
     finally:
         db.close()
+
+
+def migrate() -> None:
+    """Bring the tables up to date (same as running `alembic upgrade head`)."""
+    from alembic import command
+    from alembic.config import Config
+
+    from .config import BACKEND_DIR
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.attributes["configure_logger"] = False  # keep uvicorn's logging as is
+    command.upgrade(cfg, "head")

@@ -5,8 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { AuthShell, DemoButton, Divider, PasswordInput, friendlyAuthError, NOT_CONFIGURED } from "@/components/auth-shell";
 import { Button, inputCls } from "@/components/ui";
-import { supabaseBrowser } from "@/lib/supabase/browser";
-import { isSupabaseConfigured } from "@/lib/store";
+import { apiJson, setToken, isBackendConfigured } from "@/lib/api";
 import { cn } from "@/lib/util";
 
 function Form() {
@@ -24,10 +23,12 @@ function Form() {
     if (!pw) v.pw = "Enter your password.";
     setErrs(v);
     if (Object.keys(v).length) return;
-    if (!isSupabaseConfigured) return setErrs({ form: NOT_CONFIGURED });
+    if (!isBackendConfigured) return setErrs({ form: NOT_CONFIGURED });
     setBusy(true);
-    const { error } = await supabaseBrowser().auth.signInWithPassword({ email: email.trim(), password: pw });
-    if (error) { setErrs({ form: friendlyAuthError(error.message) }); setBusy(false); return; }
+    try {
+      const { token } = await apiJson<{ token: string }>("/api/auth/sign-in", { email: email.trim(), password: pw });
+      setToken(token);
+    } catch (err) { setErrs({ form: friendlyAuthError((err as Error).message) }); setBusy(false); return; }
     window.location.href = next;
   };
 

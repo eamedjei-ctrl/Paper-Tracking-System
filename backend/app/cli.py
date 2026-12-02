@@ -4,12 +4,12 @@ import sys
 from sqlalchemy import select
 
 from . import models  # noqa: F401
-from .database import Base, SessionLocal, engine
+from .database import SessionLocal, migrate
 from .models import Admin, User
 
 
 def make_admin(email: str, role: str) -> None:
-    Base.metadata.create_all(engine)
+    migrate()
     with SessionLocal() as db:
         user = db.scalar(select(User).where(User.email == email.lower()))
         if not user:

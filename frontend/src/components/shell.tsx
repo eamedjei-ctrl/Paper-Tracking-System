@@ -1,4 +1,5 @@
 "use client";
+import { setToken } from "@/lib/api";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -77,7 +78,7 @@ function SidebarFooter() {
   void saveState;
   const signOut = async () => {
     if (mode === "demo") { exitDemo(); router.push("/"); return; }
-    await fetch("/api/auth/sign-out", { method: "POST" });
+    setToken(null);
     window.location.href = "/";
   };
   return (

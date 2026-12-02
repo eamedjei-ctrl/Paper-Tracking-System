@@ -1,4 +1,5 @@
 "use client";
+import { api } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { FlaskConical, AlertTriangle, CreditCard } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -29,14 +30,14 @@ export default function Plans() {
   const toast = useToast();
   const [billing, setBilling] = useState<{ configured: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { fetch("/api/billing/status").then((r) => r.json()).then(setBilling, () => setBilling({ configured: false })); }, []);
+  useEffect(() => { api("/api/billing/status").then((r) => r.json()).then(setBilling, () => setBilling({ configured: false })); }, []);
   const plan = effectivePlan(ws.plan, ws.subscriptionStatus);
   const storage = ws.papers.reduce((s, p) => s + (p.pdf?.size ?? 0), 0);
 
   const go = async (path: "checkout" | "portal") => {
     setBusy(true);
     try {
-      const r = await fetch(`/api/billing/${path}`, { method: "POST" });
+      const r = await api(`/api/billing/${path}`, { method: "POST" });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error);
       window.location.href = j.url;
