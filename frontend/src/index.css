@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Theme colours as "H S% L%" so Tailwind can add opacity. Dark mode = the .dark class on <html>. */
+@layer base {
+  :root {
+    --background: 120 10% 97%;
+    --foreground: 145 18% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 145 18% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 145 18% 11%;
+    --primary: 142 64% 24%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 130 15% 93%;
+    --secondary-foreground: 145 18% 15%;
+    --muted: 130 12% 94%;
+    --muted-foreground: 140 6% 38%;
+    --accent: 138 35% 92%;
+    --accent-foreground: 142 64% 22%;
+    --destructive: 4 76% 40%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 120 8% 88%;
+    --input: 120 8% 84%;
+    --ring: 142 64% 30%;
+    --radius: 0.65rem;
+
+    --status-received: 217 80% 48%;
+    --status-review: 35 92% 40%;
+    --status-approved: 142 64% 30%;
+    --status-rejected: 4 76% 46%;
+    --status-archived: 220 8% 46%;
+    --status-pending: 268 60% 52%;
+  }
+  .dark {
+    --background: 150 14% 7%;
+    --foreground: 130 12% 92%;
+    --card: 150 12% 10%;
+    --card-foreground: 130 12% 92%;
+    --popover: 150 12% 10%;
+    --popover-foreground: 130 12% 92%;
+    --primary: 142 69% 58%;
+    --primary-foreground: 144 75% 9%;
+    --secondary: 150 10% 16%;
+    --secondary-foreground: 130 12% 92%;
+    --muted: 150 10% 15%;
+    --muted-foreground: 135 6% 64%;
+    --accent: 145 30% 17%;
+    --accent-foreground: 142 69% 70%;
+    --destructive: 4 90% 62%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 150 10% 18%;
+    --input: 150 10% 22%;
+    --ring: 142 69% 58%;
+
+    --status-received: 213 90% 66%;
+    --status-review: 38 95% 58%;
+    --status-approved: 142 69% 58%;
+    --status-rejected: 4 90% 66%;
+    --status-archived: 220 8% 64%;
+    --status-pending: 268 80% 72%;
+  }
+  * { @apply border-border; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-background text-foreground antialiased; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+}

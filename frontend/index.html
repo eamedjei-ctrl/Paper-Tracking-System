@@ -3,8 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#166534" />
     <title>Paper Tracker</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23166534'/><path d='M10 8h9l5 5v11H10z' fill='white'/><path d='M13 17h7M13 20h5' stroke='%23166534' stroke-width='1.6' stroke-linecap='round'/></svg>" />
+    <script>
+      // Apply the saved theme before React loads, so the page doesn't flash white in dark mode.
+      try {
+        var t = localStorage.getItem("pt_theme") || "system";
+        var dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
