@@ -1,0 +1,11 @@
+# Web framework + server
+fastapi>=0.115
+uvicorn[standard]>=0.30
+# Settings from .env
+pydantic-settings>=2.4
+# Database
+sqlalchemy>=2.0
+alembic>=1.13
+psycopg[binary]>=3.2      # PostgreSQL driver
+# Background jobs (used from Phase 6; /health already checks it)
+redis>=5.0

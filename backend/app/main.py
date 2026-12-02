@@ -1,0 +1,39 @@
+"""The entry point. Start the server with:
+
+    uvicorn app.main:app --reload
+
+then open http://localhost:8000/docs
+"""
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.v1.routers import health
+from app.core.config import get_settings
+from app.core.exceptions import register_exception_handlers
+from app.core.logging import RequestIDMiddleware, setup_logging
+
+settings = get_settings()
+setup_logging(settings.debug)
+
+app = FastAPI(
+    title=settings.app_name,
+    version="0.1.0",
+    description="Track physical and digital documents as they move between staff and departments.",
+)
+
+# Middleware runs on every request, outermost first.
+app.add_middleware(RequestIDMiddleware)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,  # only our frontend may call the API from a browser
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
+)
+
+register_exception_handlers(app)
+
+# Every endpoint lives under /api/v1. A future /api/v2 can sit beside it without breaking old apps.
+API_V1 = "/api/v1"
+app.include_router(health.router, prefix=API_V1)
