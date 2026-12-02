@@ -15,6 +15,7 @@ from app.db.timeutil import as_utc
 from app.models.enums import UserRole
 from app.models.invitation import Invitation
 from app.models.user import User
+from app.repositories.department import DepartmentRepository
 from app.repositories.invitation import InvitationRepository, get_invitation_by_token_hash
 from app.repositories.user import UserAccountRepository
 from app.schemas.auth import TokenResponse
@@ -34,6 +35,8 @@ class InvitationService:
             raise Forbidden("Only an owner can invite another owner")
         if UserAccountRepository(self.db).email_taken(data.email):
             raise Conflict("Someone with this email already has an account", code="email_taken")
+        if data.department_id is not None:  # must be a department of this organization
+            DepartmentRepository(self.db, self.invitations.tenant).get_or_404(data.department_id)
         # Inviting the same person again replaces the older invitation.
         for old in self.invitations.pending_for_email(data.email):
             old.revoked_at = utcnow()

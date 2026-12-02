@@ -22,7 +22,12 @@ from app.main import app  # noqa: E402
 @pytest.fixture(autouse=True)
 def fresh_database():
     """Every test starts with empty tables."""
-    Base.metadata.drop_all(engine)
+    # users <-> departments point at each other, so switch foreign-key checks off while dropping.
+    with engine.connect() as conn:
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        Base.metadata.drop_all(conn)
+        conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+        conn.commit()
     Base.metadata.create_all(engine)
     yield
 

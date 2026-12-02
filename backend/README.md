@@ -2,12 +2,14 @@
 
 Package tracking for an office's paperwork. This is the API (FastAPI + PostgreSQL).
 
-**Status: Phase 2 of 8** — accounts and security.
+**Status: Phase 3 of 8** — departments and documents.
 
 - Phase 1 ✅ project setup, config, database connection, health check
 - Phase 2 ✅ signup (organization + owner, 14-day trial date), login, JWT access tokens,
   rotating refresh tokens, logout, forgot/reset password, roles (owner > admin > staff > viewer),
   user management, invitations, rate limiting, **tenant isolation** (one organization can never see another's data)
+- Phase 3 ✅ departments, documents, tracking numbers (e.g. `KIDO-2026-0042`), status rules,
+  search / filters / sorting, overdue documents, confidential documents, audit log (written, not yet readable)
 
 ## Agreed decisions (amendments to the original spec)
 
@@ -20,6 +22,9 @@ Package tracking for an office's paperwork. This is the API (FastAPI + PostgreSQ
 | 5 | Trial ends | Organization drops to the Free plan | Nobody is locked out of their own records |
 | 6 | Paystack renews monthly | Cards renew automatically; mobile money gets a "pay now" reminder before renewal, then the 7-day grace period | Paystack can't auto-charge mobile money |
 | 7 | Confidential: "department head" | Head of the document's **current** department | The spec didn't say which department |
+| 8 | Tracking-number year | The year in the organization's timezone (default Africa/Accra = UTC) | A document logged at 00:30 on 1 January counts as the new year locally |
+| 9 | Status names | Lowercase in the API: `received`, `in_review`, `approved`, `rejected`, `archived` | Easy to type and compare; error messages show them nicely ("In Review") |
+| 10 | Due date | A date (no time). Overdue from the day **after** the due date (UTC) | "Due 10 Dec" shouldn't be overdue on the morning of 10 Dec |
 
 ## Folder map
 
@@ -35,14 +40,19 @@ app/
   core/permissions.py     get_current_user, require_role("admin") (owner > admin > staff > viewer)
   core/tenancy.py         Tenant = the caller's organization (explains how isolation works)
   core/rate_limit.py      "5 tries per minute" limits on login / signup / forgot-password
-  db/base.py              shared columns: UUID id, created_at, updated_at, deleted_at
-  db/session.py           database connection; get_db() for endpoints
-  api/v1/routers/         HTTP endpoints: health, auth, organization, users, invitations
+  api/v1/routers/         HTTP endpoints: health, auth, organization, users, invitations,
+                          departments, documents
   schemas/                request/response shapes (what JSON goes in and out)
   services/               business rules (e.g. "can't remove the last owner")
+    tracking.py           tracking numbers + how duplicates are prevented (row lock)
+    status.py             the ONE dictionary of allowed status changes
+    audit.py              log_action(): writes "who did what" rows
+    department.py, document.py   the rules for each
   repositories/           all database queries; base.py = TenantRepository (always filters by organization)
+    document.py           visible_query(): WHO MAY SEE WHICH DOCUMENT (the only place these rules live)
   models/                 database tables, one file each: organization, user, refresh_token,
-                          password_reset_token, invitation
+                          password_reset_token, invitation, department, document,
+                          tracking_counter, audit_log
   workers/ integrations/  (later phases)
 alembic/                  database migrations
 tests/                    pytest
@@ -123,6 +133,55 @@ terminal visible: invitation and password-reset links are printed there (no emai
    Kofi now exists: check `GET /api/v1/users` (as Ama) — two users.
 7. Try the rules: log in as Kofi, **Authorize** with his token, then `GET /api/v1/users` → 403
    (staff can't manage users); `PATCH /api/v1/organization` → 403.
+
+## How to test in /docs (Phase 3 walkthrough)
+
+Log in as an owner or admin and **Authorize** (steps 1–3 of the Phase 2 walkthrough above).
+Status values are always lowercase: `received`, `in_review`, `approved`, `rejected`, `archived`.
+
+1. **Create a department** — `POST /api/v1/departments`:
+   ```json
+   {"name": "Registry", "code": "REG", "location": "Main block, room 4"}
+   ```
+   Copy the `id` from the response. (Try the same name again, e.g. `"registry"` → 409: names are unique, ignoring case.)
+2. **Create a document** — `POST /api/v1/documents`:
+   ```json
+   {"title": "Request for transcript", "document_type": "letter", "priority": "high",
+    "due_date": "2026-12-31", "department_id": "<paste the department id>"}
+   ```
+   The response has `tracking_number` (e.g. `KIDO-2026-0001`), `status: "received"`, and you as
+   `current_holder_id`. Create another one: it gets `...-0002`.
+3. **Find it by tracking number** — `GET /api/v1/documents/by-tracking/{tracking_number}` with
+   `kido-2026-0001` (lowercase works too). Also try `GET /api/v1/documents?q=transcript`,
+   `?status=received`, `?sort=-priority`, `?overdue=true`.
+4. **Move it through statuses** — `PATCH /api/v1/documents/{document_id}/status`, one at a time:
+   ```json
+   {"status": "in_review", "remarks": "Checking the student's records"}
+   ```
+   then `{"status": "approved"}`, then `{"status": "archived"}`. Each returns the updated document.
+5. **Try an invalid change** — on the archived document send `{"status": "received"}` → **400**:
+   ```json
+   {"error": {"code": "invalid_status_transition",
+              "message": "Cannot change status from Archived to Received", "details": {...}}}
+   ```
+   Editing it (`PATCH /api/v1/documents/{id}`) now gives 409: archived documents are locked.
+6. **Department delete protection** — create a document in a department, then
+   `DELETE /api/v1/departments/{id}` → 409 "still holds 1 active document(s)".
+
+Allowed status changes: received → in_review → approved | rejected; rejected → in_review | archived;
+approved → archived. Only the current holder or an admin/owner may change the status.
+
+Who sees what: viewers only see documents in their own department (set it with `PATCH /users/{id}`
+`{"department_id": ...}`). Confidential documents are only visible to the current holder, the creator,
+the head of the document's current department, admins and owners. Everyone else gets 404.
+
+### Tracking numbers never repeat
+
+`app/services/tracking.py` keeps one counter row per organization and year. Creating a document locks
+that row (`SELECT ... FOR UPDATE`) until the document is saved, so two people clicking "Create" at the
+same moment queue up instead of reading the same number. A UNIQUE constraint on `tracking_number`
+is a second safety net. `tests/test_tracking_concurrency.py` proves it with 12 threads on real
+PostgreSQL (it is skipped if PostgreSQL isn't running; set `TEST_POSTGRES_URL` to point it elsewhere).
 
 ## Database migrations
 

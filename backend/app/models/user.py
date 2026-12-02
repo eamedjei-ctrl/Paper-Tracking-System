@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String, Uuid
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, SoftDelete, Timestamps, UUIDPrimaryKey
@@ -26,8 +26,7 @@ class User(UUIDPrimaryKey, Timestamps, SoftDelete, Base):
     phone: Mapped[str | None] = mapped_column(String(30))
     hashed_password: Mapped[str] = mapped_column(String(100))
     role: Mapped[UserRole] = mapped_column(role_column_type(), default=UserRole.STAFF)
-    # Departments arrive in Phase 3; the foreign key will be added then.
-    department_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True)
+    department_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("departments.id", use_alter=True), index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     is_superadmin: Mapped[bool] = mapped_column(Boolean, default=False)  # platform staff (us), not customers
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

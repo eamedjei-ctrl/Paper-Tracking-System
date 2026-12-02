@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Uuid
+from sqlalchemy import DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, Timestamps, UUIDPrimaryKey, utcnow
@@ -18,7 +18,7 @@ class Invitation(UUIDPrimaryKey, Timestamps, Base):
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id"), index=True)
     email: Mapped[str] = mapped_column(String(320), index=True)
     role: Mapped[UserRole] = mapped_column(role_column_type())
-    department_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)  # FK added in Phase 3
+    department_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("departments.id"))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -56,3 +56,29 @@ def add_user(client, owner_headers: dict, role: str = "staff") -> dict:
 
 def me(client, headers: dict) -> dict:
     return client.get("/api/v1/auth/me", headers=headers).json()
+
+
+DEPTS = "/api/v1/departments"
+DOCS = "/api/v1/documents"
+
+
+def create_department(client, headers: dict, name: str | None = None, **extra) -> dict:
+    r = client.post(DEPTS, json={"name": name or f"Department {next(_counter)}", **extra}, headers=headers)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def set_department(client, admin_headers: dict, user_id: str, department_id: str | None) -> None:
+    """Put a user into a department (done by an admin/owner)."""
+    r = client.patch(f"/api/v1/users/{user_id}", json={"department_id": department_id}, headers=admin_headers)
+    assert r.status_code == 200, r.text
+
+
+def create_document(client, headers: dict, title: str | None = None, **extra) -> dict:
+    r = client.post(DOCS, json={"title": title or f"Document {next(_counter)}", **extra}, headers=headers)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def change_status(client, headers: dict, doc_id: str, status: str, remarks: str | None = None):
+    return client.patch(f"{DOCS}/{doc_id}/status", json={"status": status, "remarks": remarks}, headers=headers)

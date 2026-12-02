@@ -14,3 +14,41 @@ class UserRole(enum.StrEnum):
 
 # Higher number = more power. Used by require_role() in app/core/permissions.py.
 ROLE_RANK = {UserRole.VIEWER: 0, UserRole.STAFF: 1, UserRole.ADMIN: 2, UserRole.OWNER: 3}
+
+
+class DocumentStatus(enum.StrEnum):
+    """Where a document is in its life. Allowed moves are listed in app/services/status.py."""
+
+    RECEIVED = "received"  # just logged in
+    IN_REVIEW = "in_review"  # someone is working on it
+    APPROVED = "approved"
+    REJECTED = "rejected"  # can go back to review, or be archived
+    ARCHIVED = "archived"  # finished; can no longer be edited
+
+
+# A document in one of these states is "closed": it can never be overdue.
+CLOSED_STATUSES = (DocumentStatus.APPROVED, DocumentStatus.REJECTED, DocumentStatus.ARCHIVED)
+
+
+class DocumentPriority(enum.StrEnum):
+    LOW = "low"
+    NORMAL = "normal"
+    HIGH = "high"
+    URGENT = "urgent"
+
+
+# Higher number = more urgent. Used to sort by priority (urgent > high > normal > low).
+PRIORITY_RANK = {
+    DocumentPriority.LOW: 0,
+    DocumentPriority.NORMAL: 1,
+    DocumentPriority.HIGH: 2,
+    DocumentPriority.URGENT: 3,
+}
+
+
+def text_enum(enum_cls: type[enum.Enum], length: int = 20):
+    """Store an enum as plain text ("in_review", ...). Works the same on SQLite and PostgreSQL,
+    and adding a new value later needs no database migration of an enum type."""
+    from sqlalchemy import Enum
+
+    return Enum(enum_cls, native_enum=False, length=length, values_callable=lambda e: [m.value for m in e])

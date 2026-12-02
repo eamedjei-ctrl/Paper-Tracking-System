@@ -9,6 +9,7 @@ from app.core.tenancy import Tenant
 from app.db.base import utcnow
 from app.models.enums import UserRole
 from app.models.user import User
+from app.repositories.department import DepartmentRepository
 from app.repositories.token import RefreshTokenRepository
 from app.repositories.user import UserRepository
 from app.schemas.user import UserUpdate
@@ -47,6 +48,8 @@ class UserService:
         if deactivating and target.id == actor.id:
             raise Forbidden("You can't deactivate your own account")
         self._check_owner_rules(actor, target, new_role=changes.get("role"), deactivating=deactivating)
+        if changes.get("department_id") is not None:  # must be a department of this organization
+            DepartmentRepository(self.db, self.users.tenant).get_or_404(changes["department_id"])
 
         for field, value in changes.items():
             setattr(target, field, value)
