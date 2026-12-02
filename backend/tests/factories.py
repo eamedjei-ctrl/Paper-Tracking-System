@@ -82,3 +82,10 @@ def create_document(client, headers: dict, title: str | None = None, **extra) ->
 
 def change_status(client, headers: dict, doc_id: str, status: str, remarks: str | None = None):
     return client.patch(f"{DOCS}/{doc_id}/status", json={"status": status, "remarks": remarks}, headers=headers)
+
+
+MOVES = "/api/v1/movements"
+
+
+def transfer(client, headers: dict, doc_id: str, to_user_id: str, **extra):
+    return client.post(f"{DOCS}/{doc_id}/transfer", json={"to_user_id": to_user_id, **extra}, headers=headers)

@@ -52,3 +52,12 @@ def text_enum(enum_cls: type[enum.Enum], length: int = 20):
     from sqlalchemy import Enum
 
     return Enum(enum_cls, native_enum=False, length=length, values_callable=lambda e: [m.value for m in e])
+
+
+class MovementStatus(enum.StrEnum):
+    """A transfer from one person to another."""
+
+    PENDING = "pending"  # sent, waiting for the recipient to confirm they have it
+    ACKNOWLEDGED = "acknowledged"  # recipient confirmed: they are now the holder
+    REJECTED = "rejected"  # recipient refused it: the sender still holds it
+    CANCELLED = "cancelled"  # sender (or an admin) called it back before it was confirmed

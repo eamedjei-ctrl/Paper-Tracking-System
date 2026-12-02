@@ -14,9 +14,20 @@ from app.core.tenancy import Tenant, get_tenant
 from app.db.session import get_db
 from app.models.enums import DocumentPriority, DocumentStatus
 from app.models.user import User
+from app.repositories.audit_log import AuditLogRepository
+from app.schemas.audit import AuditLogOut
 from app.schemas.common import Page, PageParams
-from app.schemas.document import DocumentCreate, DocumentOut, DocumentSort, DocumentUpdate, StatusChange
+from app.schemas.document import (
+    DocumentCreate,
+    DocumentDetailOut,
+    DocumentOut,
+    DocumentSort,
+    DocumentUpdate,
+    StatusChange,
+)
+from app.schemas.movement import MovementOut, TransferRequest
 from app.services.document import DocumentFilters, DocumentService
+from app.services.movement import MovementService
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -76,14 +87,17 @@ def get_by_tracking_number(
     return DocumentService(db, tenant).get_by_tracking(me, tracking_number)
 
 
-@router.get("/{document_id}", response_model=DocumentOut)
+@router.get("/{document_id}", response_model=DocumentDetailOut)
 def get_document(
     document_id: uuid.UUID,
     me: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     tenant: Tenant = Depends(get_tenant),
 ):
-    return DocumentService(db, tenant).get(me, document_id)
+    """The document plus its full movement history (oldest first)."""
+    doc = DocumentService(db, tenant).get(me, document_id)
+    history = MovementService(db, tenant).history(me, document_id)
+    return DocumentDetailOut(**DocumentOut.model_validate(doc).model_dump(), movements=history)
 
 
 @router.patch("/{document_id}", response_model=DocumentOut)
@@ -121,3 +135,46 @@ def delete_document(
     """Soft delete (admins and owners only)."""
     DocumentService(db, tenant).delete(me, document_id)
     return Response(status_code=204)
+
+
+# ---------- Phase 4: transfers, history, audit ----------
+
+
+@router.post("/{document_id}/transfer", response_model=MovementOut, status_code=201)
+def transfer_document(
+    document_id: uuid.UUID,
+    data: TransferRequest,
+    me: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    tenant: Tenant = Depends(get_tenant),
+):
+    """Send the document to someone. Only the current holder or an admin.
+    The holder does NOT change yet: it changes when the recipient acknowledges."""
+    service = MovementService(db, tenant)
+    return service.to_out([service.transfer(me, document_id, data)])[0]
+
+
+@router.get("/{document_id}/movements", response_model=list[MovementOut])
+def movement_history(
+    document_id: uuid.UUID,
+    me: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    tenant: Tenant = Depends(get_tenant),
+):
+    """Every hand-over of this document, oldest first, with names and times."""
+    return MovementService(db, tenant).history(me, document_id)
+
+
+@router.get("/{document_id}/audit", response_model=Page[AuditLogOut])
+def document_audit(
+    document_id: uuid.UUID,
+    params: PageParams = Depends(),
+    me: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    tenant: Tenant = Depends(get_tenant),
+):
+    """Everything that happened to this document (oldest first). Anyone who may see the
+    document may see its history; confidential rules apply exactly as for the document."""
+    DocumentService(db, tenant).get(me, document_id)  # 404 if you may not see the document
+    items, total = AuditLogRepository(db, tenant).for_document(document_id, params.page, params.size)
+    return Page(items=items, total=total, page=params.page, size=params.size)

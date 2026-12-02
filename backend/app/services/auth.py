@@ -32,6 +32,7 @@ from app.repositories.organization import OrganizationRepository
 from app.repositories.token import PasswordResetRepository, RefreshTokenRepository
 from app.repositories.user import UserAccountRepository
 from app.schemas.auth import SignupRequest, TokenResponse
+from app.services.audit import log_action
 
 log = logging.getLogger("app.auth")
 
@@ -109,6 +110,15 @@ class AuthService:
         self.db.add(user)
         self.db.flush()
         tokens, _ = issue_tokens(self.db, user)
+        log_action(
+            self.db,
+            organization_id=org.id,
+            user_id=user.id,
+            action="user.signup",
+            entity_type="user",
+            entity_id=user.id,
+            details={"organization_name": org.name, "email": user.email},
+        )
         self.db.commit()
         log.info("signup", extra={"extra_fields": {"organization_id": str(org.id), "user_id": str(user.id)}})
         return tokens
@@ -119,6 +129,10 @@ class AuthService:
             dummy_verify(password)  # same delay as a real check, so attackers can't spot valid emails
             raise Unauthorized("Wrong email or password", code="invalid_credentials")
         if not verify_password(password, user.hashed_password):
+            # Record failed attempts on a real account (helps spot someone guessing passwords).
+            # Unknown emails aren't recorded: they belong to no organization.
+            self._audit_login(user, "user.login_failed")
+            self.db.commit()
             raise Unauthorized("Wrong email or password", code="invalid_credentials")
         if not user.is_active:
             raise Forbidden("This account has been deactivated. Ask your administrator.", code="account_inactive")
@@ -126,8 +140,20 @@ class AuthService:
             raise Forbidden("This organization has been suspended", code="organization_inactive")
         user.last_login_at = utcnow()
         tokens, _ = issue_tokens(self.db, user)
+        self._audit_login(user, "user.login")
         self.db.commit()
         return tokens
+
+    def _audit_login(self, user: User, action: str) -> None:
+        log_action(
+            self.db,
+            organization_id=user.organization_id,
+            user_id=user.id,
+            action=action,
+            entity_type="user",
+            entity_id=user.id,
+            details={"email": user.email},
+        )
 
     # ---------- refresh / logout ----------
 

@@ -8,7 +8,18 @@ then open http://localhost:8000/docs
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1.routers import auth, departments, documents, health, invitations, organization, users
+from app.api.v1.routers import (
+    audit_logs,
+    auth,
+    departments,
+    documents,
+    health,
+    invitations,
+    movements,
+    notifications,
+    organization,
+    users,
+)
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import RequestIDMiddleware, setup_logging
@@ -46,3 +57,6 @@ app.include_router(users.router, prefix=API_V1)
 app.include_router(invitations.router, prefix=API_V1)
 app.include_router(departments.router, prefix=API_V1)
 app.include_router(documents.router, prefix=API_V1)
+app.include_router(movements.router, prefix=API_V1)
+app.include_router(notifications.router, prefix=API_V1)
+app.include_router(audit_logs.router, prefix=API_V1)

@@ -1,9 +1,9 @@
 """A document being tracked (a letter, a file, a memo...)."""
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, ForeignKey, Index, String, Text, and_
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, String, Text, and_
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -32,6 +32,12 @@ class Document(UUIDPrimaryKey, Timestamps, SoftDelete, Base):
     current_holder_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     current_department_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("departments.id"))
     due_date: Mapped[date | None] = mapped_column(Date)
+    last_moved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # last acknowledged hand-over
+    # The transfer waiting for acknowledgement, if any (at most one at a time).
+    # use_alter: documents and movements point at each other; this FK is added after both tables exist.
+    pending_movement_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("movements.id", use_alter=True, name="fk_documents_pending_movement_id_movements")
+    )
 
     # Indexes for the most common list filters. Each starts with organization_id because
     # every query is filtered by organization first (tenant isolation).

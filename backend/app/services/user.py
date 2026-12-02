@@ -13,6 +13,7 @@ from app.repositories.department import DepartmentRepository
 from app.repositories.token import RefreshTokenRepository
 from app.repositories.user import UserRepository
 from app.schemas.user import UserUpdate
+from app.services.audit import jsonable, log_action
 
 
 class UserService:
@@ -51,8 +52,16 @@ class UserService:
         if changes.get("department_id") is not None:  # must be a department of this organization
             DepartmentRepository(self.db, self.users.tenant).get_or_404(changes["department_id"])
 
+        before = jsonable({k: getattr(target, k) for k in changes})
+        old_role = target.role
         for field, value in changes.items():
             setattr(target, field, value)
+        if "role" in changes and changes["role"] != old_role:
+            self._audit(actor, "user.role_changed", target, {"from": old_role.value, "to": target.role.value})
+        other = {k: v for k, v in changes.items() if k != "role"}
+        if other:
+            before_other = {k: before[k] for k in other}
+            self._audit(actor, "user.updated", target, {"before": before_other, "after": jsonable(other)})
         if deactivating:
             RefreshTokenRepository(self.db).revoke_all_for_user(target.id)  # log them out everywhere
         self.db.commit()
@@ -67,4 +76,16 @@ class UserService:
         target.is_active = False
         target.deleted_at = utcnow()
         RefreshTokenRepository(self.db).revoke_all_for_user(target.id)
+        self._audit(actor, "user.deleted", target, {"email": target.email})
         self.db.commit()
+
+    def _audit(self, actor: User, action: str, target: User, details: dict) -> None:
+        log_action(
+            self.db,
+            organization_id=target.organization_id,
+            user_id=actor.id,
+            action=action,
+            entity_type="user",
+            entity_id=target.id,
+            details=details,
+        )

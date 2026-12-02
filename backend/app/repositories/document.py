@@ -8,17 +8,20 @@ The rules, on top of tenant isolation + hiding deleted documents (from TenantRep
 1. Viewers only see documents currently in THEIR department (no department = see nothing).
 2. Confidential documents are visible only to: the current holder, the creator, the head of
    the document's CURRENT department (agreed decision #7), admins and owners.
+3. (Phase 4) Whoever a document is being transferred to (a PENDING transfer) may always see it,
+   so they can check what they are about to receive before acknowledging or rejecting it.
 """
 
 import uuid
 
-from sqlalchemy import Select, false, func, or_, select
+from sqlalchemy import Select, func, or_, select
 
 from app.core.exceptions import NotFound
 from app.core.permissions import has_role
 from app.models.department import Department
 from app.models.document import Document
-from app.models.enums import UserRole
+from app.models.enums import MovementStatus, UserRole
+from app.models.movement import Movement
 from app.models.user import User
 from app.repositories.base import TenantRepository
 
@@ -30,11 +33,20 @@ class DocumentRepository(TenantRepository[Document]):
     def visible_query(self, user: User) -> Select:
         stmt = self.query()  # already: this organization only, not deleted
 
+        # Rule 3: "this document is on its way to me" (checked inside rules 1 and 2).
+        being_sent_to_me = Document.pending_movement_id.in_(
+            select(Movement.id).where(
+                Movement.organization_id == self.tenant.organization_id,
+                Movement.to_user_id == user.id,
+                Movement.status == MovementStatus.PENDING,
+            )
+        )
+
         # Rule 1: viewers are limited to their own department.
         if user.role == UserRole.VIEWER:
             if user.department_id is None:
-                return stmt.where(false())  # no department -> no documents
-            stmt = stmt.where(Document.current_department_id == user.department_id)
+                return stmt.where(being_sent_to_me)  # no department -> only what's sent to them
+            stmt = stmt.where(or_(Document.current_department_id == user.department_id, being_sent_to_me))
 
         # Rule 2: confidential documents (admins and owners see everything).
         if not has_role(user, UserRole.ADMIN):
@@ -49,6 +61,7 @@ class DocumentRepository(TenantRepository[Document]):
                     Document.current_holder_id == user.id,
                     Document.created_by == user.id,
                     Document.current_department_id.in_(departments_i_head),
+                    being_sent_to_me,
                 )
             )
         return stmt

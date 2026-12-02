@@ -3,7 +3,17 @@ Organization B's records. Every attempt must look like "doesn't exist" (404)."""
 
 import uuid
 
-from tests.factories import DEPTS, DOCS, change_status, create_department, create_document, signup
+from tests.factories import (
+    DEPTS,
+    DOCS,
+    add_user,
+    change_status,
+    create_department,
+    create_document,
+    me,
+    signup,
+    transfer,
+)
 
 
 def _setup(client):
@@ -55,3 +65,44 @@ def test_other_orgs_document_looks_exactly_like_a_missing_one(client):
     missing = client.get(f"{DOCS}/{uuid.uuid4()}", headers=a["headers"])
     assert other.status_code == missing.status_code == 404
     assert other.json() == missing.json()
+
+
+# ---------- Phase 4: transfers, movements, audit ----------
+
+MOVES = "/api/v1/movements"
+
+
+def test_cannot_transfer_to_another_orgs_user(client):
+    a, b, _, _ = _setup(client)
+    a_doc = create_document(client, a["headers"])
+    r = transfer(client, a["headers"], a_doc["id"], me(client, b["headers"])["id"])
+    assert r.status_code == 404
+
+
+def test_cannot_see_or_act_on_another_orgs_movements(client):
+    a, b, _, b_doc = _setup(client)
+    b_staff = add_user(client, b["headers"], "staff")
+    mv = transfer(client, b["headers"], b_doc["id"], b_staff["id"]).json()
+    ah = a["headers"]
+    assert client.get(f"{MOVES}/{mv['id']}", headers=ah).status_code == 404
+    assert client.post(f"{MOVES}/{mv['id']}/acknowledge", headers=ah).status_code == 404
+    assert client.post(f"{MOVES}/{mv['id']}/reject", json={"reason": "nope"}, headers=ah).status_code == 404
+    assert client.post(f"{MOVES}/{mv['id']}/cancel", headers=ah).status_code == 404
+    assert client.get(f"{DOCS}/{b_doc['id']}/movements", headers=ah).status_code == 404
+    assert client.get(f"{DOCS}/{b_doc['id']}/audit", headers=ah).status_code == 404
+    assert (
+        client.post(f"{DOCS}/{b_doc['id']}/transfer", json={"to_user_id": b_staff["id"]}, headers=ah).status_code == 404
+    )
+    assert client.get(f"{MOVES}/pending", headers=ah).json()["total"] == 0
+    assert client.get(f"{MOVES}/sent", headers=ah).json()["total"] == 0
+    # B's transfer is untouched
+    assert client.get(f"{MOVES}/{mv['id']}", headers=b["headers"]).json()["status"] == "pending"
+
+
+def test_audit_log_is_per_organization(client):
+    a, b, _, b_doc = _setup(client)
+    entries = client.get("/api/v1/audit-logs", params={"size": 100}, headers=a["headers"]).json()["items"]
+    assert entries and all(e["entity_id"] != b_doc["id"] for e in entries)
+    assert (
+        client.get("/api/v1/audit-logs", params={"entity_id": b_doc["id"]}, headers=a["headers"]).json()["total"] == 0
+    )

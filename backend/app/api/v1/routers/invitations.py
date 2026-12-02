@@ -42,7 +42,12 @@ def accept(data: InvitationAccept, db: Session = Depends(get_db)):
     return accept_invitation(db, data)
 
 
-@router.delete("/{invitation_id}", status_code=204, dependencies=[Depends(require_role("admin"))])
-def revoke_invitation(invitation_id: uuid.UUID, db: Session = Depends(get_db), tenant: Tenant = Depends(get_tenant)):
-    InvitationService(db, tenant).revoke(invitation_id)
+@router.delete("/{invitation_id}", status_code=204)
+def revoke_invitation(
+    invitation_id: uuid.UUID,
+    me: User = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+    tenant: Tenant = Depends(get_tenant),
+):
+    InvitationService(db, tenant).revoke(me, invitation_id)
     return Response(status_code=204)

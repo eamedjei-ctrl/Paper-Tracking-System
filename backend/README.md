@@ -2,7 +2,7 @@
 
 Package tracking for an office's paperwork. This is the API (FastAPI + PostgreSQL).
 
-**Status: Phase 3 of 8** — departments and documents.
+**Status: Phase 4 of 8** — transfers, acknowledgement, movement history, audit log.
 
 - Phase 1 ✅ project setup, config, database connection, health check
 - Phase 2 ✅ signup (organization + owner, 14-day trial date), login, JWT access tokens,
@@ -10,6 +10,8 @@ Package tracking for an office's paperwork. This is the API (FastAPI + PostgreSQ
   user management, invitations, rate limiting, **tenant isolation** (one organization can never see another's data)
 - Phase 3 ✅ departments, documents, tracking numbers (e.g. `KIDO-2026-0042`), status rules,
   search / filters / sorting, overdue documents, confidential documents, audit log (written, not yet readable)
+- Phase 4 ✅ transfers (send → acknowledge / reject / cancel), movement history with times, in-app
+  notifications, full audit log (with IP address and browser) readable by admins
 
 ## Agreed decisions (amendments to the original spec)
 
@@ -25,6 +27,10 @@ Package tracking for an office's paperwork. This is the API (FastAPI + PostgreSQ
 | 8 | Tracking-number year | The year in the organization's timezone (default Africa/Accra = UTC) | A document logged at 00:30 on 1 January counts as the new year locally |
 | 9 | Status names | Lowercase in the API: `received`, `in_review`, `approved`, `rejected`, `archived` | Easy to type and compare; error messages show them nicely ("In Review") |
 | 10 | Due date | A date (no time). Overdue from the day **after** the due date (UTC) | "Due 10 Dec" shouldn't be overdue on the morning of 10 Dec |
+| 11 | New due date sent with a transfer | Stored on the movement; applied when the recipient **acknowledges** | If the transfer is rejected or cancelled, the old due date stays |
+| 12 | Who sees a document's audit trail (`/documents/{id}/audit`) | Anyone who may see the document | Same rules as the document itself (confidential stays hidden). The whole-organization log is admins only |
+| 13 | Failed logins in the audit log | Recorded only for emails that belong to an account | An unknown email belongs to no organization |
+| 14 | Pending recipient | May see the document while the transfer waits, even if confidential | They need to check what they're receiving; access ends if they reject it |
 
 ## Folder map
 
@@ -40,19 +46,22 @@ app/
   core/permissions.py     get_current_user, require_role("admin") (owner > admin > staff > viewer)
   core/tenancy.py         Tenant = the caller's organization (explains how isolation works)
   core/rate_limit.py      "5 tries per minute" limits on login / signup / forgot-password
+  core/request_context.py the caller's IP address + browser for the current request (used by the audit log)
   api/v1/routers/         HTTP endpoints: health, auth, organization, users, invitations,
-                          departments, documents
+                          departments, documents, movements, notifications, audit_logs
   schemas/                request/response shapes (what JSON goes in and out)
   services/               business rules (e.g. "can't remove the last owner")
     tracking.py           tracking numbers + how duplicates are prevented (row lock)
     status.py             the ONE dictionary of allowed status changes
-    audit.py              log_action(): writes "who did what" rows
+    audit.py              log_action(): writes "who did what" rows (list of all actions inside)
+    movement.py           transfer / acknowledge / reject / cancel, history + time calculations
+    notifications.py      notify() + channels (in-app today; email/SMS plug in here in Phase 6)
     department.py, document.py   the rules for each
   repositories/           all database queries; base.py = TenantRepository (always filters by organization)
     document.py           visible_query(): WHO MAY SEE WHICH DOCUMENT (the only place these rules live)
   models/                 database tables, one file each: organization, user, refresh_token,
                           password_reset_token, invitation, department, document,
-                          tracking_counter, audit_log
+                          tracking_counter, audit_log (read-only guard), movement, notification
   workers/ integrations/  (later phases)
 alembic/                  database migrations
 tests/                    pytest
@@ -182,6 +191,56 @@ that row (`SELECT ... FOR UPDATE`) until the document is saved, so two people cl
 same moment queue up instead of reading the same number. A UNIQUE constraint on `tracking_number`
 is a second safety net. `tests/test_tracking_concurrency.py` proves it with 12 threads on real
 PostgreSQL (it is skipped if PostgreSQL isn't running; set `TEST_POSTGRES_URL` to point it elsewhere).
+
+## How to test in /docs (Phase 4 walkthrough: two users)
+
+You need two people in the same organization. Tip: open /docs in two browser windows
+(one normal, one private) so each can stay **Authorized** as a different person.
+
+1. **User A** = the owner from the Phase 2 walkthrough. Invite **User B** (`POST /invitations`,
+   role `staff`) and accept it (`POST /invitations/accept`). Note B's id from `GET /users`.
+2. **A creates a document** — `POST /api/v1/documents` `{"title": "Contract for signing"}`.
+   Copy its `id` and `tracking_number`.
+3. **A transfers it to B** — `POST /api/v1/documents/{document_id}/transfer`:
+   ```json
+   {"to_user_id": "<B's id>", "remarks": "Please sign and pass on", "due_date": "2026-12-20"}
+   ```
+   You get a movement with `"status": "pending"`. Copy its `id`.
+   `GET /documents/{id}` still shows **A** as `current_holder_id` (the holder changes only when B confirms),
+   and `pending_movement_id` is set. Trying to transfer again now gives 409.
+4. **Log in as B** (`POST /auth/login`) and **Authorize** with B's token.
+5. **B checks what's waiting** — `GET /api/v1/movements/pending` → the transfer is there.
+   `GET /api/v1/notifications` → "<A> sent you Contract for signing (KIDO-2026-0001)";
+   `GET /api/v1/notifications/unread-count` → `{"unread": 1}`.
+6. **B acknowledges** — `POST /api/v1/movements/{movement_id}/acknowledge` → `"status": "acknowledged"`.
+   (Or try `POST /movements/{id}/reject` with `{"reason": "Not for me"}`: A stays the holder.)
+7. **The document shows B as holder** — `GET /api/v1/documents/{document_id}`: `current_holder_id` = B,
+   `due_date` = 2026-12-20, and a `movements` list with the hand-over.
+8. **Movement history** — `GET /api/v1/documents/{document_id}/movements`: names of both people and
+   departments, `time_to_acknowledge` (sent → confirmed) and `time_held` (how long B has held it).
+9. **Audit log** — as A (owner): `GET /api/v1/audit-logs` (filter with `action=movement.acknowledged`,
+   `user_id`, `entity_type`, `date_from`…), or `GET /api/v1/documents/{document_id}/audit` for just
+   this document: created → transferred → acknowledged, each with who, when, IP address and browser.
+   There is no way to edit or delete an entry (DELETE returns 405).
+
+Other endpoints: `POST /movements/{id}/cancel` (sender or admin, only while pending),
+`GET /movements/sent` (your transfers still waiting), `PATCH /notifications/{id}/read`, `POST /notifications/read-all`.
+
+### Transfers are "all or nothing"
+
+A transfer changes three things: it adds the movement, marks the document as "pending", and writes
+the audit entry. These happen inside ONE database transaction: they are saved together by a single
+`commit()` at the end, and if anything fails before that, `rollback()` throws all of them away. So you
+can never end up with a movement but no audit entry, or a document stuck "pending" with no movement.
+Acknowledge, reject and cancel work the same way. Notifications are sent only after the commit, so
+nobody is told about a transfer that didn't happen. (`app/services/movement.py` explains this in code;
+`test_transfer_rolls_back_completely_if_something_fails` proves it.)
+
+### Audit log is read-only
+
+Entries are written by `log_action()` in the same transaction as the change they describe. The API has
+only GET endpoints for them, and `app/models/audit_log.py` makes SQLAlchemy refuse to update or delete
+an entry, so even a programming mistake can't rewrite history.
 
 ## Database migrations
 

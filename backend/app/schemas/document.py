@@ -11,6 +11,7 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.enums import DocumentPriority, DocumentStatus
+from app.schemas.movement import MovementOut
 
 
 class DocumentCreate(BaseModel):
@@ -67,5 +68,13 @@ class DocumentOut(BaseModel):
     current_department_id: uuid.UUID | None
     due_date: date | None
     is_overdue: bool  # worked out on the fly: due date passed and not approved/rejected/archived
+    last_moved_at: datetime | None  # when it last changed hands (acknowledged transfer)
+    pending_movement_id: uuid.UUID | None  # a transfer waiting to be acknowledged, if any
     created_at: datetime
     updated_at: datetime
+
+
+class DocumentDetailOut(DocumentOut):
+    """GET /documents/{id}: the document plus its full movement history (oldest first)."""
+
+    movements: list[MovementOut]

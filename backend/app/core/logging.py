@@ -14,6 +14,8 @@ from contextvars import ContextVar
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 
+from app.core.request_context import RequestInfo, reset_request_info, set_request_info
+
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
 
@@ -46,11 +48,21 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         rid = request.headers.get("x-request-id") or uuid.uuid4().hex[:16]
         token = request_id_var.set(rid)
+        # Remember who is calling, for the audit log. We use the direct connection address.
+        # (Behind a proxy/load balancer in production this would be the proxy's address; then
+        # uvicorn's --proxy-headers option makes it the real client address again.)
+        info_token = set_request_info(
+            RequestInfo(
+                ip_address=request.client.host if request.client else None,
+                user_agent=(request.headers.get("user-agent") or "")[:300] or None,
+            )
+        )
         start = time.perf_counter()
         try:
             response = await call_next(request)
         finally:
             request_id_var.reset(token)
+            reset_request_info(info_token)
         ms = round((time.perf_counter() - start) * 1000, 1)
         logging.getLogger("app.request").info(
             "request",

@@ -20,6 +20,7 @@ from app.repositories.invitation import InvitationRepository, get_invitation_by_
 from app.repositories.user import UserAccountRepository
 from app.schemas.auth import TokenResponse
 from app.schemas.invitation import InvitationAccept, InvitationCreate, InvitationCreated, InvitationOut
+from app.services.audit import log_action
 from app.services.auth import issue_tokens
 
 log = logging.getLogger("app.invitations")
@@ -52,6 +53,7 @@ class InvitationService:
                 invited_by=actor.id,
             )
         )
+        _audit(self.db, inv, actor.id, "invitation.created")
         self.db.commit()
 
         settings = get_settings()
@@ -67,12 +69,13 @@ class InvitationService:
         items, total = self.invitations.list_page(page=page, size=size)
         return [InvitationOut.model_validate(i) for i in items], total
 
-    def revoke(self, invitation_id: uuid.UUID) -> None:
+    def revoke(self, actor: User, invitation_id: uuid.UUID) -> None:
         inv = self.invitations.get_or_404(invitation_id)
         if inv.accepted_at is not None:
             raise Conflict("This invitation was already accepted", code="invitation_accepted")
         if inv.revoked_at is None:
             inv.revoked_at = utcnow()
+            _audit(self.db, inv, actor.id, "invitation.revoked")
             self.db.commit()
 
 
@@ -104,5 +107,18 @@ def accept_invitation(db: Session, data: InvitationAccept) -> TokenResponse:
     db.flush()
     inv.accepted_at = utcnow()
     tokens, _ = issue_tokens(db, user)
+    _audit(db, inv, user.id, "invitation.accepted")
     db.commit()
     return tokens
+
+
+def _audit(db: Session, inv: Invitation, user_id: uuid.UUID, action: str) -> None:
+    log_action(
+        db,
+        organization_id=inv.organization_id,
+        user_id=user_id,
+        action=action,
+        entity_type="invitation",
+        entity_id=inv.id,
+        details={"email": inv.email, "role": UserRole(inv.role).value},
+    )
