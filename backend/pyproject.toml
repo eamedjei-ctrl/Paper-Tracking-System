@@ -12,3 +12,5 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Starlette warns that its TestClient will move from httpx to httpx2. Nothing for us to fix yet.
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]

@@ -1,4 +1,5 @@
 """Shared test setup. Tests use their own throwaway SQLite database, never your real one."""
+
 import os
 import tempfile
 

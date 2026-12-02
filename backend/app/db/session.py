@@ -3,6 +3,7 @@
 `engine` is the connection pool. `get_db()` gives each request its own session
 (a "conversation" with the database) and always closes it afterwards.
 """
+
 from collections.abc import Iterator
 
 from sqlalchemy import create_engine, event, text

@@ -3,6 +3,7 @@
 Hosting platforms (Render, Railway) and uptime monitors call this every few seconds.
 It returns 200 when everything needed is working, 503 when something isn't.
 """
+
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 

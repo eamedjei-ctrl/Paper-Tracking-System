@@ -4,6 +4,7 @@
 
 In your code, raise AppError (or a subclass) and this file turns it into that JSON.
 """
+
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -42,6 +43,7 @@ class Conflict(AppError):
 
 class PaymentRequired(AppError):
     """A plan limit was reached: the message should say how to upgrade."""
+
     status_code, code = 402, "plan_limit"
 
 
@@ -70,5 +72,6 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def unexpected(_: Request, exc: Exception) -> JSONResponse:
         # Never show internal details to users; the full error goes to the log.
         import logging
+
         logging.getLogger("app").exception("Unhandled error")
         return JSONResponse(_body("internal_error", "Something went wrong on our side"), status_code=500)

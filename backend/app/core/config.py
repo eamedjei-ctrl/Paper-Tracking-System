@@ -3,6 +3,7 @@
 Values come from environment variables or the `.env` file (see .env.example).
 Secrets (passwords, API keys) live ONLY in .env, which is never committed to git.
 """
+
 from functools import lru_cache
 from pathlib import Path
 

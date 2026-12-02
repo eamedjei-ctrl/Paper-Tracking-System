@@ -4,6 +4,7 @@ Every request gets an ID (or keeps the X-Request-ID it arrived with). The ID is
 added to every log line and sent back in the response header, so when a user reports
 a problem you can find exactly their request in the logs.
 """
+
 import json
 import logging
 import time
@@ -53,8 +54,15 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
         ms = round((time.perf_counter() - start) * 1000, 1)
         logging.getLogger("app.request").info(
             "request",
-            extra={"extra_fields": {"request_id": rid, "method": request.method, "path": request.url.path,
-                                    "status": response.status_code, "ms": ms}},
+            extra={
+                "extra_fields": {
+                    "request_id": rid,
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status": response.status_code,
+                    "ms": ms,
+                }
+            },
         )
         response.headers["X-Request-ID"] = rid
         return response
