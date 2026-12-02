@@ -7,10 +7,12 @@ import { useAuth } from "../auth/AuthContext";
 import type { Role } from "../api/types";
 import { atLeast, cap } from "../utils";
 import { Logo } from "./Logo";
+import { TrackBox } from "./TrackBox";
 
 const NAV: { to: string; label: string; min?: Role; soon?: boolean }[] = [
   { to: "/", label: "Overview" },
-  { to: "/documents", label: "Documents", soon: true },
+  { to: "/documents", label: "Documents" },
+  { to: "/departments", label: "Departments" },
   { to: "/users", label: "People" },
   { to: "/invitations", label: "Invitations", min: "admin" },
   { to: "/organization", label: "Organization" },
@@ -62,7 +64,7 @@ export function Layout() {
           <div className="brand">
             <Logo />
           </div>
-          <select aria-label="Go to page" value={pathname} onChange={(e) => navigate(e.target.value)}>
+          <select aria-label="Go to page" value={items.find((n) => n.to !== "/" && pathname.startsWith(n.to))?.to ?? "/"} onChange={(e) => navigate(e.target.value)}>
             {items.map((n) => (
               <option key={n.to} value={n.to}>
                 {n.label}
@@ -74,6 +76,7 @@ export function Layout() {
           </button>
         </div>
         <main className="main">
+          <TrackBox />
           <Outlet />
         </main>
       </div>

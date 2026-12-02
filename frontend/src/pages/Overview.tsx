@@ -10,11 +10,16 @@ export default function Overview() {
   const { me } = useAuth();
   const [people, setPeople] = useState<number | null>(null);
   const [pending, setPending] = useState<number | null>(null);
+  const [docs, setDocs] = useState<number | null>(null);
+  const [overdue, setOverdue] = useState<number | null>(null);
   const isAdmin = atLeast(me?.role, "admin");
 
   useEffect(() => {
     // Staff and viewers aren't allowed to list users (403), so we just show "—" for them.
     api<Page<User>>("/users?size=1").then((d) => setPeople(d.total)).catch(() => setPeople(null));
+    // We only need the "total" from the list endpoint, so ask for 1 item.
+    api<Page<unknown>>("/documents?size=1").then((d) => setDocs(d.total)).catch(() => setDocs(null));
+    api<Page<unknown>>("/documents?size=1&overdue=true").then((d) => setOverdue(d.total)).catch(() => setOverdue(null));
     if (isAdmin) {
       api<Page<Invitation>>("/invitations?size=100")
         .then((d) => setPending(d.items.filter((i) => i.status === "pending").length))
@@ -63,8 +68,13 @@ export default function Overview() {
         )}
         <div className="card stat">
           <div className="label">Documents tracked</div>
-          <div className="value">—</div>
-          <span className="muted">Coming in the next phase</span>
+          <div className="value">{docs ?? "—"}</div>
+          <Link to="/documents" className="muted">Open documents →</Link>
+        </div>
+        <div className="card stat">
+          <div className="label">Overdue</div>
+          <div className="value" style={overdue ? { color: "var(--danger)" } : undefined}>{overdue ?? "—"}</div>
+          <Link to="/documents?overdue=true" className="muted">See overdue →</Link>
         </div>
       </div>
 
@@ -79,7 +89,14 @@ export default function Overview() {
               <Link to="/invitations">Invite your colleagues</Link> as admins, staff or viewers.
             </li>
           )}
-          <li>Register your first document — available once document tracking is built.</li>
+          {isAdmin && (
+            <li>
+              Add your <Link to="/departments">departments</Link> (Registry, Finance…).
+            </li>
+          )}
+          <li>
+            <Link to="/documents">Register your first document</Link> and write its tracking number on the paper.
+          </li>
         </ol>
       </div>
     </>

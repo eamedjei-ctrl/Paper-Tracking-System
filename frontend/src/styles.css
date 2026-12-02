@@ -135,3 +135,22 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .steps { margin: 10px 0 0; padding-left: 20px; color: var(--ink-2); display: grid; gap: 6px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 520px) { dl.kv { grid-template-columns: 1fr; gap: 2px; } dl.kv dd { margin-bottom: 8px; } }
+
+/* ---------- Documents (Phase 3) ---------- */
+textarea { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; width: 100%; resize: vertical; }
+textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+label.check input { width: auto; }
+.filters { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; padding: 14px; }
+.filters label:first-child { grid-column: span 2; }
+@media (max-width: 520px) { .filters label:first-child { grid-column: auto; } }
+.nowrap { white-space: nowrap; }
+.tracking-big { font-size: 20px; font-weight: 700; letter-spacing: 0.02em; }
+h1.tracking-big { font-size: 24px; }
+.page-head p:first-child { margin: 0 0 6px; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 12px; }
+fieldset.choices { border: 0; padding: 0; margin: 0; display: flex; gap: 18px; flex-wrap: wrap; }
+.track { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 20px; }
+.track input { max-width: 300px; }
+.track-msg { color: var(--danger); font-size: 13px; }
