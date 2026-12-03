@@ -191,6 +191,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/me/notification-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Notification Preferences
+         * @description For every event: in-app / email / SMS on or off, plus your SMS phone number.
+         */
+        get: operations["my_notification_preferences_api_v1_users_me_notification_preferences_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change My Notification Preferences
+         * @description Example: {"phone": "0241234567", "preferences": [{"event": "overdue", "sms": true}]}
+         */
+        patch: operations["change_my_notification_preferences_api_v1_users_me_notification_preferences_patch"];
+        trace?: never;
+    };
     "/api/v1/users/directory": {
         parameters: {
             query?: never;
@@ -827,6 +851,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Summary
+         * @description Totals by status, overdue, waiting for acknowledgement, created this week / month.
+         */
+        get: operations["summary_api_v1_dashboard_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/by-department": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * By Department
+         * @description Per department: documents held, overdue, average processing time and time to acknowledge.
+         */
+        get: operations["by_department_api_v1_dashboard_by_department_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trends
+         * @description Documents created and completed (approved/rejected) per day, oldest day first.
+         */
+        get: operations["trends_api_v1_dashboard_trends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/bottlenecks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bottlenecks
+         * @description The 10 active documents held longest without moving, and the slowest departments to acknowledge.
+         */
+        get: operations["bottlenecks_api_v1_dashboard_bottlenecks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/my": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Items
+         * @description What I hold, what is waiting for my acknowledgement, and my overdue documents.
+         */
+        get: operations["my_items_api_v1_dashboard_my_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/recent-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent Activity
+         * @description The last 20 things that happened in the organization, with names.
+         */
+        get: operations["recent_activity_api_v1_dashboard_recent_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1165,6 +1309,29 @@ export interface components {
             /** Expires In */
             expires_in: number;
         };
+        /** EventChannels */
+        EventChannels: {
+            event: components["schemas"]["NotificationEvent"];
+            /** In App */
+            in_app: boolean;
+            /** Email */
+            email: boolean;
+            /** Sms */
+            sms: boolean;
+        };
+        /**
+         * EventChannelsUpdate
+         * @description Send only the switches you change, e.g. {"event": "overdue", "sms": false}.
+         */
+        EventChannelsUpdate: {
+            event: components["schemas"]["NotificationEvent"];
+            /** In App */
+            in_app?: boolean | null;
+            /** Email */
+            email?: boolean | null;
+            /** Sms */
+            sms?: boolean | null;
+        };
         /** ForgotPasswordRequest */
         ForgotPasswordRequest: {
             /**
@@ -1396,6 +1563,12 @@ export interface components {
          * @enum {string}
          */
         MovementStatus: "pending" | "acknowledged" | "rejected" | "cancelled";
+        /**
+         * NotificationEvent
+         * @description Things a user can be told about. Each has its own on/off switches per channel.
+         * @enum {string}
+         */
+        NotificationEvent: "document_sent" | "transfer_acknowledged" | "transfer_rejected" | "transfer_cancelled" | "overdue" | "unacknowledged_reminder" | "weekly_summary";
         /** NotificationOut */
         NotificationOut: {
             /**
@@ -1563,6 +1736,25 @@ export interface components {
             page: number;
             /** Size */
             size: number;
+        };
+        /** PreferencesOut */
+        PreferencesOut: {
+            /** Phone */
+            phone: string | null;
+            /** Sms Enabled For Organization */
+            sms_enabled_for_organization: boolean;
+            /** Preferences */
+            preferences: components["schemas"]["EventChannels"][];
+        };
+        /** PreferencesUpdate */
+        PreferencesUpdate: {
+            /** Phone */
+            phone?: string | null;
+            /**
+             * Preferences
+             * @default []
+             */
+            preferences: components["schemas"]["EventChannelsUpdate"][];
         };
         /** PublicTracking */
         PublicTracking: {
@@ -2070,6 +2262,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_UserOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_notification_preferences_api_v1_users_me_notification_preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesOut"];
+                };
+            };
+        };
+    };
+    change_my_notification_preferences_api_v1_users_me_notification_preferences_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferencesUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesOut"];
                 };
             };
             /** @description Validation Error */
@@ -3445,6 +3690,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_api_v1_dashboard_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    by_department_api_v1_dashboard_by_department_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    trends_api_v1_dashboard_trends_get: {
+        parameters: {
+            query?: {
+                /** @description Number of days, e.g. 7d, 30d, 90d (max 365d) */
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bottlenecks_api_v1_dashboard_bottlenecks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    my_items_api_v1_dashboard_my_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    recent_activity_api_v1_dashboard_recent_activity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogOut"][];
                 };
             };
         };

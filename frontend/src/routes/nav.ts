@@ -23,14 +23,16 @@ export interface NavItem {
   description: string;
   /** Shown in the phone's bottom bar (the rest go under "More"). */
   mobile?: boolean;
+  /** Not in the desktop sidebar (reached from the header instead). */
+  hideInSidebar?: boolean;
 }
 
 export const NAV: NavItem[] = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, phase: 2, mobile: true, description: "Summary cards, your desk and charts." },
   { to: "/documents", label: "Documents", icon: FileText, phase: 2, mobile: true, description: "Search, filter and register documents." },
   { to: "/inbox", label: "Inbox", icon: Inbox, phase: 3, mobile: true, description: "Confirm documents sent to you." },
-  { to: "/scan", label: "Scan", icon: ScanLine, phase: 4, mobile: true, description: "Scan a QR label with your camera." },
-  { to: "/notifications", label: "Notifications", icon: Bell, phase: 4, description: "Everything that needs your attention." },
+  { to: "/scan", label: "Scan", icon: ScanLine, phase: 4, mobile: true, hideInSidebar: true, description: "Scan a QR label with your camera." },
+  { to: "/notifications", label: "Notifications", icon: Bell, phase: 4, hideInSidebar: true, description: "Everything that needs your attention." },
   { to: "/departments", label: "Departments", icon: Building2, min: "admin", phase: 5, description: "Registry, Finance, HR…" },
   { to: "/users", label: "Users", icon: Users, min: "admin", phase: 5, description: "People, roles and invitations." },
   { to: "/audit", label: "Audit log", icon: ScrollText, min: "admin", phase: 5, description: "Who did what, and when." },

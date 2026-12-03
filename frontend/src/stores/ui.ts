@@ -1,5 +1,6 @@
 // Interface preferences (Zustand): light / dark / follow the system.
 import { create } from "zustand";
+import type { ApiError } from "@/api/errors";
 
 export type Theme = "light" | "dark" | "system";
 const KEY = "pt_theme";
@@ -22,10 +23,17 @@ export function applyTheme(theme: Theme) {
 interface UiState {
   theme: Theme;
   setTheme: (t: Theme) => void;
+  /** The 402 error that opened the "Upgrade your plan" dialog (null = closed). */
+  upgradeError: ApiError | null;
+  showUpgrade: (e: ApiError) => void;
+  hideUpgrade: () => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
   theme: readTheme(),
+  upgradeError: null,
+  showUpgrade: (upgradeError) => set({ upgradeError }),
+  hideUpgrade: () => set({ upgradeError: null }),
   setTheme: (theme) => {
     try {
       localStorage.setItem(KEY, theme);

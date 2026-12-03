@@ -20,3 +20,13 @@ export interface Page<T> {
   page: number;
   size: number;
 }
+
+export type Doc = Schemas["DocumentOut"];
+export type DocStatus = Schemas["DocumentStatus"];
+export type Priority = Schemas["DocumentPriority"];
+export type DocumentCreate = Schemas["DocumentCreate"];
+export type Department = Schemas["DepartmentOut"];
+export type DirectoryEntry = Schemas["DirectoryEntry"];
+export type Movement = Schemas["MovementOut"];
+export type AuditEntry = Schemas["AuditLogOut"];
+export type Attachment = Schemas["AttachmentOut"];

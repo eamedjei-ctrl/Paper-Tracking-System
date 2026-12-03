@@ -15,12 +15,18 @@ const SignupPage = lazy(() => import("@/features/auth/SignupPage"));
 const ForgotPasswordPage = lazy(() => import("@/features/auth/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("@/features/auth/ResetPasswordPage"));
 const AcceptInvitePage = lazy(() => import("@/features/auth/AcceptInvitePage"));
+const DashboardPage = lazy(() => import("@/features/dashboard/DashboardPage"));
+const DocumentsPage = lazy(() => import("@/features/documents/DocumentsPage"));
+const NewDocumentPage = lazy(() => import("@/features/documents/NewDocumentPage"));
 const LandingPage = lazy(() => import("@/features/placeholders/LandingPage"));
 const ComingSoonPage = lazy(() => import("@/features/placeholders/ComingSoonPage"));
 const NotFoundPage = lazy(() => import("@/features/placeholders/NotFoundPage"));
 
-// Pages not built yet: one placeholder route per menu item, protected by its role.
+// Pages that are built so far; every other menu item gets a "coming in phase N" placeholder.
+const BUILT: Record<string, JSX.Element> = { "/dashboard": <DashboardPage />, "/documents": <DocumentsPage /> };
+
 const appPages = NAV.map((item) => {
+  if (BUILT[item.to]) return { path: item.to.slice(1), element: BUILT[item.to] };
   const page = { path: item.to.slice(1), element: <ComingSoonPage title={item.label} description={item.description} phase={item.phase} /> };
   return item.min ? { element: <RequireRole min={item.min} />, children: [page] } : page;
 });
@@ -51,6 +57,7 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           ...appPages,
+          { element: <RequireRole min="staff" />, children: [{ path: "documents/new", element: <NewDocumentPage /> }] },
           { path: "documents/:id", element: <ComingSoonPage title="Document" description="Document details, timeline and actions." phase={3} /> },
           { path: "app", element: <Navigate to="/dashboard" replace /> },
         ],

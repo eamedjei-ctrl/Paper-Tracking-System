@@ -7,7 +7,12 @@
 import { Suspense } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { usePendingForMeCount } from "@/api/dashboard";
+import { GlobalSearch } from "@/components/shared/GlobalSearch";
 import { Logo } from "@/components/shared/Logo";
+import { NotificationBell } from "@/components/shared/NotificationBell";
+import { TrialBanner } from "@/components/shared/TrialBanner";
+import { UpgradeDialog } from "@/components/shared/UpgradeDialog";
 import { PageLoader } from "@/components/shared/PageLoader";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { UserMenu } from "@/components/shared/UserMenu";
@@ -45,9 +50,17 @@ export function AppLayout() {
   const mobileMain = items.filter((n) => n.mobile);
   const mobileMore = items.filter((n) => !n.mobile);
   const moreActive = mobileMore.some((n) => pathname.startsWith(n.to));
+  const { data: pendingCount = 0 } = usePendingForMeCount();
+  // Small purple count next to "Inbox".
+  const countFor = (to: string) =>
+    to === "/inbox" && pendingCount > 0 ? (
+      <span className="ml-auto rounded-full bg-status-pending px-1.5 text-[11px] font-bold leading-5 text-white" aria-label={`${pendingCount} waiting`}>
+        {pendingCount}
+      </span>
+    ) : null;
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[240px_1fr]">
+    <div className="min-h-dvh md:grid md:grid-cols-[240px_minmax(0,1fr)]">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:p-2">
         Skip to content
       </a>
@@ -56,7 +69,7 @@ export function AppLayout() {
       <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r bg-card px-3 py-4 md:flex">
         <div className="px-2"><Logo /></div>
         <nav aria-label="Main" className="grid gap-1">
-          {items.map(({ to, label, icon: Icon }) => (
+          {items.filter((n) => !n.hideInSidebar).map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -69,6 +82,7 @@ export function AppLayout() {
             >
               <Icon className="size-4" aria-hidden="true" />
               {label}
+              {countFor(to)}
             </NavLink>
           ))}
         </nav>
@@ -78,12 +92,15 @@ export function AppLayout() {
         {/* ---------- Header (all sizes) ---------- */}
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b bg-background/95 px-4 backdrop-blur md:px-8">
           <OrgBadge />
+          <GlobalSearch />
           <div className="flex items-center gap-1">
+            <NotificationBell />
             <ThemeToggle />
             <UserMenu />
           </div>
         </header>
 
+        <TrialBanner />
         <main id="main" className="flex-1 px-4 py-6 pb-24 md:px-8 md:pb-8">
           <Suspense fallback={<PageLoader />}>
             <Outlet />
@@ -101,7 +118,12 @@ export function AppLayout() {
               cn("flex flex-col items-center gap-1 py-2 text-[11px] font-medium text-muted-foreground", isActive && "text-primary")
             }
           >
-            <Icon className="size-5" aria-hidden="true" />
+            <span className="relative">
+              <Icon className="size-5" aria-hidden="true" />
+              {to === "/inbox" && pendingCount > 0 && (
+                <span className="absolute -right-2 -top-1 rounded-full bg-status-pending px-1 text-[10px] font-bold leading-4 text-white">{pendingCount}</span>
+              )}
+            </span>
             {label}
           </NavLink>
         ))}
@@ -121,6 +143,7 @@ export function AppLayout() {
           </DropdownMenuContent>
         </DropdownMenu>
       </nav>
+      <UpgradeDialog />
     </div>
   );
 }

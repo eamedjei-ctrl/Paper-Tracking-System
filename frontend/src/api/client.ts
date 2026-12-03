@@ -16,6 +16,7 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { env } from "@/lib/env";
 import { useAuthStore } from "@/stores/auth";
+import { useUiStore } from "@/stores/ui";
 import type { TokenResponse } from "@/types";
 import { toApiError } from "./errors";
 
@@ -37,7 +38,8 @@ function rememberCsrf(headers: unknown) {
   if (value) csrfFromHeader = value;
 }
 
-export const api = axios.create({ baseURL: env.apiUrl, withCredentials: true });
+// paramsSerializer: send lists as status=a&status=b (what the backend expects), not status[]=a.
+export const api = axios.create({ baseURL: env.apiUrl, withCredentials: true, paramsSerializer: { indexes: null } });
 
 // A plain client WITHOUT the interceptors below, used for the refresh call itself.
 export const refreshClient = axios.create({ baseURL: env.apiUrl, withCredentials: true });
@@ -98,6 +100,11 @@ api.interceptors.response.use(
       }
       useAuthStore.getState().clear(); // refresh failed: signed out -> guards redirect to /login
     }
-    return Promise.reject(toApiError(error));
+    const apiError = toApiError(error);
+    // 402 = the plan's limit is reached: open the "Upgrade your plan" dialog anywhere in the app.
+    if (apiError.status === 402 && apiError.code?.toUpperCase() === "PLAN_LIMIT_REACHED") {
+      useUiStore.getState().showUpgrade(apiError);
+    }
+    return Promise.reject(apiError);
   },
 );
