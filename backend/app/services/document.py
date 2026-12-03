@@ -25,6 +25,7 @@ from app.models.user import User
 from app.repositories.department import DepartmentRepository
 from app.repositories.document import DocumentRepository
 from app.schemas.document import DocumentCreate, DocumentSort, DocumentUpdate, StatusChange
+from app.services import usage
 from app.services.audit import jsonable, log_action
 from app.services.status import check_transition
 from app.services.tracking import next_tracking_number
@@ -114,6 +115,7 @@ class DocumentService:
             )
         )
         self._audit(actor, "document.created", doc, {"title": doc.title, "status": doc.status.value})
+        usage.bump(self.db, self.tenant.organization_id, documents_created=1)  # monthly counter (Phase 7 limits)
         self.db.commit()  # document + counter + audit row saved together; releases the lock
         return doc
 

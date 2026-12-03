@@ -12,7 +12,9 @@ from app.db.session import get_db
 from app.models.user import User
 from app.repositories.user import UserRepository
 from app.schemas.common import Page, PageParams
+from app.schemas.preferences import PreferencesOut, PreferencesUpdate
 from app.schemas.user import DirectoryEntry, UserOut, UserUpdate
+from app.services.preferences import get_preferences, update_preferences
 from app.services.user import UserService
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -22,6 +24,20 @@ router = APIRouter(prefix="/users", tags=["users"])
 def list_users(params: PageParams = Depends(), db: Session = Depends(get_db), tenant: Tenant = Depends(get_tenant)):
     items, total = UserService(db, tenant).list(params.page, params.size)
     return Page(items=items, total=total, page=params.page, size=params.size)
+
+
+@router.get("/me/notification-preferences", response_model=PreferencesOut)
+def my_notification_preferences(me: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """For every event: in-app / email / SMS on or off, plus your SMS phone number."""
+    return get_preferences(db, me)
+
+
+@router.patch("/me/notification-preferences", response_model=PreferencesOut)
+def change_my_notification_preferences(
+    data: PreferencesUpdate, me: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """Example: {"phone": "0241234567", "preferences": [{"event": "overdue", "sms": true}]}"""
+    return update_preferences(db, me, data)
 
 
 @router.get("/directory", response_model=Page[DirectoryEntry], dependencies=[Depends(get_current_user)])

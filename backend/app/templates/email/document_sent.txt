@@ -1,0 +1,8 @@
+{% extends "base.txt" %}{% block body %}
+Hello {{ user_name }},
+
+{{ sender }} sent you {{ title }} ({{ tracking_number }}).
+{% if remarks %}Note: {{ remarks }}
+{% endif %}
+Please confirm when you have received it: {{ link_url }}
+{% endblock %}

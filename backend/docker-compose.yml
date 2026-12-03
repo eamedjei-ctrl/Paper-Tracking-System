@@ -2,7 +2,7 @@
 #   api      -> http://localhost:8000/docs
 #   postgres -> the database (data kept in the "pgdata" volume between restarts)
 #   redis    -> queue for background jobs
-# A "worker" service is added in Phase 6.
+#   worker   -> runs background jobs (emails, SMS) and scheduled tasks (reminders)
 services:
   api:
     build: .
@@ -16,6 +16,19 @@ services:
       redis: { condition: service_healthy }
     volumes: [".:/app"]   # your code changes show up without rebuilding
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+
+  # Phase 6: the background worker. Same code and settings as the API, different command.
+  worker:
+    build: .
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgresql+psycopg://paper:paper@postgres:5432/paper_tracker
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes: [".:/app"]
+    command: arq app.workers.worker.WorkerSettings
 
   postgres:
     image: postgres:16-alpine

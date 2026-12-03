@@ -40,6 +40,8 @@ class Movement(UUIDPrimaryKey, Base):
     # Optional new due date chosen by the sender. Applied to the document only when the
     # recipient ACKNOWLEDGES (if it's rejected/cancelled, the old due date stays).
     new_due_date: Mapped[date | None] = mapped_column(Date)
+    # Phase 6: when the recipient was last reminded to acknowledge (at most one per day)
+    last_reminder_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
         Index("ix_movements_org_document", "organization_id", "document_id", "moved_at"),

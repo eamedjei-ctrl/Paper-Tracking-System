@@ -1,0 +1,9 @@
+{% extends "base.txt" %}{% block body %}
+Hello {{ user_name }},
+
+{{ receiver }} rejected {{ tracking_number }} ({{ title }}).
+Reason: {{ reason }}
+You still hold the document.
+
+View document: {{ link_url }}
+{% endblock %}

@@ -61,3 +61,15 @@ class MovementStatus(enum.StrEnum):
     ACKNOWLEDGED = "acknowledged"  # recipient confirmed: they are now the holder
     REJECTED = "rejected"  # recipient refused it: the sender still holds it
     CANCELLED = "cancelled"  # sender (or an admin) called it back before it was confirmed
+
+
+class NotificationEvent(enum.StrEnum):
+    """Things a user can be told about. Each has its own on/off switches per channel."""
+
+    DOCUMENT_SENT = "document_sent"  # someone sent you a document
+    TRANSFER_ACKNOWLEDGED = "transfer_acknowledged"  # the recipient confirmed receipt
+    TRANSFER_REJECTED = "transfer_rejected"
+    TRANSFER_CANCELLED = "transfer_cancelled"
+    OVERDUE = "overdue"  # a document you hold (or oversee) is overdue
+    UNACKNOWLEDGED_REMINDER = "unacknowledged_reminder"  # please confirm a document sent to you
+    WEEKLY_SUMMARY = "weekly_summary"  # admins/owners: the week in numbers

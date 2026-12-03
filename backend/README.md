@@ -2,7 +2,7 @@
 
 Package tracking for an office's paperwork. This is the API (FastAPI + PostgreSQL).
 
-**Status: Phase 5 of 8** — attachments, QR codes and labels, public tracking, advanced search.
+**Status: Phase 6 of 8** — background jobs, email + SMS notifications, reminders, manager dashboard.
 
 - Phase 1 ✅ project setup, config, database connection, health check
 - Phase 2 ✅ signup (organization + owner, 14-day trial date), login, JWT access tokens,
@@ -16,6 +16,9 @@ Package tracking for an office's paperwork. This is the API (FastAPI + PostgreSQ
   download links), QR codes + printable labels (PNG and PDF, batch sheets), public tracking page,
   advanced search (full-text incl. remarks, multi-value filters), users directory,
   refresh token in an HttpOnly cookie (website) with CSRF protection
+- Phase 6 ✅ background worker (ARQ + Redis), emails (console / Resend / SMTP, HTML + text templates),
+  SMS (console / Arkesel / Hubtel), per-user notification preferences, daily overdue and
+  "please confirm" reminders, weekly summary, monthly usage counters, manager dashboard
 
 ## Agreed decisions (amendments to the original spec)
 
@@ -41,6 +44,12 @@ Package tracking for an office's paperwork. This is the API (FastAPI + PostgreSQ
 | 18 | Public tracking timeline | Status changes only (date + status), from the audit log | Never names or remarks |
 | 19 | Labels for confidential documents | Show "Confidential" instead of the title | A label is readable by anyone who sees the paper |
 | 20 | Download links | `GET /attachments/{id}/download` returns `{url, expires_in}`; open the url | Same for local and S3/R2; the link expires after 5 minutes |
+| 21 | Background jobs | ARQ (not Celery) | Small, only needs Redis, which we already have |
+| 22 | Scheduled times per organization | The worker wakes every hour and acts for each organization where it is 08:00 locally | Organizations can be in different timezones |
+| 23 | SMS for organizations | Off by default (`sms_enabled`) | SMS costs money; an admin turns it on |
+| 24 | Usage period | Calendar month in UTC (`2026-12`) | Simple and the same for every organization |
+| 25 | Dashboard for staff/viewers | Only documents currently in their department, and confidential rules still apply | Managers see everything |
+| 26 | Notification `type` values | Now the event names (`document_sent`, `transfer_acknowledged`, ...) | Phase 4 used `transfer_received` for "document sent" |
 
 ## Folder map
 
@@ -59,17 +68,29 @@ app/
   core/request_context.py the caller's IP address + browser for the current request (used by the audit log)
   core/filetypes.py       recognise PDF/JPG/PNG/DOCX by their first bytes ("magic bytes")
   core/auth_cookies.py    refresh-token cookie + CSRF double-submit check
+  core/cache.py           60-second Redis cache for dashboard numbers
+  integrations/email.py   email backends (console / resend / smtp / memory) + rendering templates
+  integrations/sms.py     SMS backends (console / arkesel / hubtel / memory) + Ghana phone numbers
+  templates/email/        HTML + plain-text email templates (one pair per email)
+  workers/queue.py        enqueue(): hand slow work to the worker (explains queues in plain words)
+  workers/jobs.py         the jobs themselves (send_email, send_sms)
+  workers/worker.py       the ARQ worker: retries (3 tries, growing waits) + hourly/nightly schedule
+  workers/scheduled.py    overdue / unacknowledged reminders, weekly summary, usage period
+  workers/cli.py          run any scheduled task by hand
   integrations/storage.py LocalStorage / S3Storage (why files aren't in the database is explained there)
   api/v1/routers/         HTTP endpoints: health, auth, organization, users, invitations,
                           departments, documents, movements, notifications, audit_logs,
-                          attachments, qr, public (tracking without login)
+                          attachments, qr, public (tracking without login), dashboard
   schemas/                request/response shapes (what JSON goes in and out)
   services/               business rules (e.g. "can't remove the last owner")
     tracking.py           tracking numbers + how duplicates are prevented (row lock)
     status.py             the ONE dictionary of allowed status changes
     audit.py              log_action(): writes "who did what" rows (list of all actions inside)
     movement.py           transfer / acknowledge / reject / cancel, history + time calculations
-    notifications.py      notify() + channels (in-app today; email/SMS plug in here in Phase 6)
+    notifications.py      notify(user, event, data): in-app + email + SMS according to preferences
+    preferences.py        GET/PATCH /users/me/notification-preferences
+    dashboard.py          manager dashboard (all counting done in SQL)
+    usage.py              monthly usage counters (SMS, documents, storage)
     attachment.py         upload / list / download link / delete rules
     qr.py                 QR codes, sticker image, label PDFs
     department.py, document.py   the rules for each
@@ -77,7 +98,8 @@ app/
     document.py           visible_query(): WHO MAY SEE WHICH DOCUMENT (the only place these rules live)
   models/                 database tables, one file each: organization, user, refresh_token,
                           password_reset_token, invitation, department, document,
-                          tracking_counter, audit_log (read-only guard), movement, notification, attachment
+                          tracking_counter, audit_log (read-only guard), movement, notification, attachment,
+                          notification_preference, usage
   workers/ integrations/  (later phases)
 alembic/                  database migrations
 tests/                    pytest
@@ -322,6 +344,66 @@ so use your Mac's Wi-Fi address instead:
   CORS only allows the origins listed in `CORS_ORIGINS` (never `*`).
 - Apps without cookies can still send `{"refresh_token": "..."}` in the body, exactly as before.
 - Settings: `REFRESH_COOKIE_NAME`, `CSRF_COOKIE_NAME`, `COOKIE_SECURE` (see `.env.example`).
+
+## Background worker, emails and SMS (Phase 6)
+
+**Why a worker?** Sending an email or SMS means waiting for another company's server, and sometimes
+trying again. The API only puts a small note on a queue in Redis ("email Ama about KIDO-2026-0042")
+and answers straight away; the **worker** picks notes off the queue and does the slow part, retrying
+3 times (waiting 30 s, then 60 s) if a provider fails. A failed email can never undo your transfer.
+The worker also runs the scheduled reminders. Details: `app/workers/queue.py` and `worker.py`.
+
+Start everything (three terminals, from `backend/`):
+
+```bash
+redis-server                                        # or: brew services start redis
+.venv/bin/uvicorn app.main:app --reload             # the API
+.venv/bin/arq app.workers.worker.WorkerSettings     # the worker: emails/SMS appear HERE (console backends)
+```
+
+With Docker: `docker compose up --build` starts api, worker, postgres and redis together.
+No worker running? Set `JOBS_MODE=inline` in `.env` and emails/SMS are sent inside the request instead.
+
+Development never sends real messages: `EMAIL_BACKEND=console` and `SMS_BACKEND=console` print them.
+Production: `EMAIL_BACKEND=resend` + `RESEND_API_KEY` (or `smtp` + `SMTP_*`), `SMS_BACKEND=arkesel` +
+`ARKESEL_API_KEY` (or `hubtel` + `HUBTEL_CLIENT_ID/SECRET`). All settings are in `.env.example`.
+
+**Who gets what.** `notify(user, event, data)` in `app/services/notifications.py` sends to every channel
+the user has on. Defaults: in-app + email for everything; SMS only for "document sent to you" and
+"overdue". SMS also needs the organization to allow it (`PATCH /organization {"sms_enabled": true}`)
+and a valid Ghana number (`0241234567` is stored as `233241234567`). Invitation and password-reset
+links are now emailed (in development you see them in the worker's terminal; outside production the
+API still returns `invite_url` too).
+
+**Scheduled tasks** (times in each organization's timezone, default Africa/Accra):
+
+| When | What |
+|---|---|
+| daily 08:00 | overdue reminder to the holder; more than 3 days overdue also to the department head + admins/owners; never twice the same day |
+| daily 08:00 | "please confirm receipt" to recipients of transfers waiting more than 24 hours |
+| Monday 08:00 | weekly summary to admins and owners |
+| daily 00:05 UTC | makes sure this month's usage row exists (new period on the 1st) |
+
+Run any of them now: `python -m app.workers.cli overdue` (also `unacknowledged`, `weekly-summary`,
+`usage`; add `--inline` to send right there without a worker).
+
+## How to test in /docs (Phase 6 walkthrough)
+
+Start the API **and** the worker (above), keep the worker's terminal visible.
+
+1. As the owner: `PATCH /api/v1/organization` `{"sms_enabled": true}`.
+2. Invite a staff member and accept the invitation (the invitation email appears in the worker terminal).
+   Log in as them and `PATCH /api/v1/users/me/notification-preferences` with `{"phone": "0241234567"}`.
+   `GET` the same URL shows every event with its in-app / email / SMS switches.
+3. As the owner, create a document with a due date in the past, e.g. `"due_date": "2026-11-20"`,
+   and `POST /documents/{id}/transfer` it to the staff member.
+4. Look at the worker terminal: an **EMAIL** "…was sent to you" and an **SMS**
+   "Paper Tracker: KIDO-2026-0001 'Leave Request' was sent to you by K. Mensah. Please confirm receipt."
+5. Run the overdue task by hand: `.venv/bin/python -m app.workers.cli overdue` → it prints how many
+   documents/notifications; the reminder emails appear in the worker terminal. Run it again: 0 (once a day).
+6. Dashboard, in /docs under **dashboard**: `GET /dashboard/summary`, `/by-department`,
+   `/trends?period=30d`, `/bottlenecks`, `/my`, `/recent-activity` (admins only). Log in as a staff
+   member to see the department-only version.
 
 ## Database migrations
 

@@ -1,0 +1,7 @@
+{% extends "base.txt" %}{% block body %}
+Hello {{ user_name }},
+
+{{ receiver }} confirmed receipt of {{ tracking_number }} ({{ title }}).
+
+View document: {{ link_url }}
+{% endblock %}

@@ -12,6 +12,7 @@ from app.api.v1.routers import (
     attachments,
     audit_logs,
     auth,
+    dashboard,
     departments,
     documents,
     health,
@@ -67,3 +68,4 @@ app.include_router(notifications.router, prefix=API_V1)
 app.include_router(audit_logs.router, prefix=API_V1)
 app.include_router(attachments.router, prefix=API_V1)
 app.include_router(public.router, prefix=API_V1)
+app.include_router(dashboard.router, prefix=API_V1)

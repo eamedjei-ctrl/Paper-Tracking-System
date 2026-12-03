@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, String, true
+from sqlalchemy import BigInteger, Boolean, DateTime, String, false, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, Timestamps, UUIDPrimaryKey
@@ -26,3 +26,7 @@ class Organization(UUIDPrimaryKey, Timestamps, Base):
     public_tracking_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Phase 5: total size of all (non-deleted) attachments. Phase 7 enforces plan limits with it.
     storage_bytes_used: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    # Phase 6: may this organization send SMS at all (they cost money)? Off until an admin turns it on.
+    sms_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Phase 6: when the last weekly summary went out (so it's sent once per week only)
+    last_weekly_summary_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

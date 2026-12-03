@@ -1,0 +1,8 @@
+{% extends "base.txt" %}{% block body %}
+Hello,
+
+{{ inviter_name }} invited you to join {{ org_name }} on Paper Tracker as {{ role }}.
+
+Accept the invitation: {{ link_url }}
+This link works for {{ days }} days.
+{% endblock %}

@@ -25,6 +25,7 @@ class OrganizationOut(BaseModel):
     trial_ends_at: datetime | None
     public_tracking_enabled: bool
     storage_bytes_used: int
+    sms_enabled: bool
     created_at: datetime
 
 
@@ -37,6 +38,7 @@ class OrganizationUpdate(BaseModel):
     email: EmailStr | None = None
     timezone: str | None = None
     public_tracking_enabled: bool | None = None  # turn the public tracking page on/off
+    sms_enabled: bool | None = None  # allow SMS notifications (they cost money)
 
     @field_validator("timezone")
     @classmethod

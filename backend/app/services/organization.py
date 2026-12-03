@@ -24,7 +24,7 @@ class OrganizationService:
     def update(self, data: OrganizationUpdate) -> Organization:
         org = self.get()
         for field, value in data.model_dump(exclude_unset=True).items():
-            if field == "public_tracking_enabled" and value is None:
+            if field in ("public_tracking_enabled", "sms_enabled") and value is None:
                 continue  # on/off only; "null" means "no change"
             setattr(org, field, value)
         self.db.commit()

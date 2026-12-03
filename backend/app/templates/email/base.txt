@@ -1,0 +1,8 @@
+{{ org_name or "Paper Tracker" }}
+------------------------------------------------------------
+
+{% block body %}{% endblock %}
+
+--
+Sent by Paper Tracker{% if org_name %} for {{ org_name }}{% endif %}.
+You can change which emails you get under Notification settings.

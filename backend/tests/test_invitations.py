@@ -1,6 +1,5 @@
 """Invitations: create, accept, expire, revoke, reuse."""
 
-import logging
 from datetime import timedelta
 
 from app.db.base import utcnow
@@ -14,12 +13,12 @@ def _accept(client, token: str):
     return client.post(f"{INV}/accept", json={"token": token, "full_name": "New Person", "password": PASSWORD})
 
 
-def test_invite_and_accept_joins_the_right_org_with_the_right_role(client, caplog):
+def test_invite_and_accept_joins_the_right_org_with_the_right_role(client, emails):
     org = signup(client)
-    with caplog.at_level(logging.INFO, logger="app.invitations"):
-        inv = invite(client, org["headers"], email="New@Example.com", role="viewer")
+    inv = invite(client, org["headers"], email="New@Example.com", role="viewer")
     assert inv["status"] == "pending" and inv["email"] == "new@example.com"
-    assert any("invitation link" in r.getMessage() for r in caplog.records)  # logged to the console
+    invite_mail = emails[-1]  # emailed (fake outbox in tests; printed in the console in development)
+    assert invite_mail.to == inv["email"] and inv["invite_url"] in invite_mail.text
 
     r = _accept(client, token_from(inv))
     assert r.status_code == 201

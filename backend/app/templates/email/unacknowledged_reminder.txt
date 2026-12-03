@@ -1,0 +1,8 @@
+{% extends "base.txt" %}{% block body %}
+Hello {{ user_name }},
+
+{{ sender }} sent you {{ title }} ({{ tracking_number }}) {{ hours }} hours ago and it hasn't been confirmed yet.
+If you have it, please confirm receipt. If not, you can reject it.
+
+Confirm receipt: {{ link_url }}
+{% endblock %}

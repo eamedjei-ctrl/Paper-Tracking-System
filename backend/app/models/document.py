@@ -47,6 +47,8 @@ class Document(UUIDPrimaryKey, Timestamps, SoftDelete, Base):
     current_department_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("departments.id"))
     due_date: Mapped[date | None] = mapped_column(Date)
     last_moved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # last acknowledged hand-over
+    # Phase 6: when the last overdue reminder was sent (at most one per day)
+    last_reminder_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The transfer waiting for acknowledgement, if any (at most one at a time).
     # use_alter: documents and movements point at each other; this FK is added after both tables exist.
     pending_movement_id: Mapped[uuid.UUID | None] = mapped_column(

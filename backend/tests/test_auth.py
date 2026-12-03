@@ -154,9 +154,12 @@ def test_logout_revokes_refresh_token(client):
     assert client.post(f"{API}/refresh", json={"refresh_token": org["refresh_token"]}).status_code == 401
 
 
-def _reset_link_token(caplog) -> str:
-    links = [r.extra_fields["link"] for r in caplog.records if getattr(r, "extra_fields", {}).get("link")]
-    return links[-1].split("token=")[1]
+def _reset_link_token(caplog=None) -> str:
+    """The token from the last password-reset email (tests use a fake email outbox)."""
+    from app.integrations.email import MemoryEmailBackend
+
+    mail = [e for e in MemoryEmailBackend.outbox if "reset-password?token=" in e.text][-1]
+    return mail.text.split("token=")[1].split()[0]
 
 
 def test_forgot_and_reset_password(client, caplog):

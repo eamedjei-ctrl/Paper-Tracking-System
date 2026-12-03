@@ -22,6 +22,7 @@ from app.schemas.auth import TokenResponse
 from app.schemas.invitation import InvitationAccept, InvitationCreate, InvitationCreated, InvitationOut
 from app.services.audit import log_action
 from app.services.auth import issue_tokens
+from app.workers.queue import enqueue
 
 log = logging.getLogger("app.invitations")
 
@@ -58,11 +59,23 @@ class InvitationService:
 
         settings = get_settings()
         link = f"{settings.frontend_url}/accept-invite?token={raw}"
-        # TODO(Phase 6): email the link to the invited person instead of returning/logging it.
+        org = actor.organization
+        enqueue(
+            "send_email",
+            template="invitation",
+            context={
+                "to": inv.email,
+                "inviter_name": actor.full_name,
+                "org_name": org.name,
+                "org_logo_url": org.logo_url,
+                "role": UserRole(inv.role).value,
+                "link_url": link,
+                "days": settings.invitation_days,
+            },
+        )
         out = InvitationCreated.model_validate(inv)
         if settings.environment != "production":
-            out.invite_url = link
-            log.info("invitation link", extra={"extra_fields": {"email": inv.email, "link": link}})
+            out.invite_url = link  # handy while developing; production only emails it
         return out
 
     def list(self, page: int, size: int) -> tuple[list[InvitationOut], int]:

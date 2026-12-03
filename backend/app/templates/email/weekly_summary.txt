@@ -1,0 +1,11 @@
+{% extends "base.txt" %}{% block body %}
+Hello {{ user_name }},
+
+Here is {{ org_name }}'s week in documents:
+- New documents: {{ created }}
+- Completed (approved or rejected): {{ completed }}
+- Overdue right now: {{ overdue }}
+- Waiting for acknowledgement: {{ pending_acks }}
+
+Open the dashboard: {{ link_url }}
+{% endblock %}

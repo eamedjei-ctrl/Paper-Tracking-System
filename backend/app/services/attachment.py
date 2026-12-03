@@ -12,7 +12,7 @@ Rules:
 
 import uuid
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -29,6 +29,7 @@ from app.models.user import User
 from app.repositories.attachment import AttachmentRepository
 from app.repositories.document import DocumentRepository
 from app.schemas.attachment import DownloadLink
+from app.services import usage
 from app.services.audit import log_action
 
 
@@ -62,6 +63,10 @@ class AttachmentService:
             .where(Organization.id == self.tenant.organization_id)
             .values(storage_bytes_used=Organization.storage_bytes_used + delta)
         )
+        total = self.db.scalar(
+            select(Organization.storage_bytes_used).where(Organization.id == self.tenant.organization_id)
+        )
+        usage.set_storage(self.db, self.tenant.organization_id, total or 0)  # this month's usage row
 
     def _visible(self, actor: User, att: Attachment) -> None:
         """404 unless the user may see the attachment's document."""

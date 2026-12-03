@@ -1,0 +1,8 @@
+{% extends "base.txt" %}{% block body %}
+Hello {{ user_name }},
+
+{{ tracking_number }} ({{ title }}) was due on {{ due_date }} and is now {{ days_overdue }} day(s) overdue.
+{% if escalated %}You are receiving this because it is more than {{ escalation_days }} days overdue. Current holder: {{ holder_name }}.
+{% endif %}
+View document: {{ link_url }}
+{% endblock %}

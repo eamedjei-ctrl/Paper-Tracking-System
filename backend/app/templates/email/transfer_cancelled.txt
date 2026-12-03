@@ -1,0 +1,5 @@
+{% extends "base.txt" %}{% block body %}
+Hello {{ user_name }},
+
+{{ sender }} cancelled sending {{ tracking_number }} ({{ title }}) to you. No action is needed.
+{% endblock %}

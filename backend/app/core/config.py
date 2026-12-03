@@ -79,6 +79,33 @@ class Settings(BaseSettings):
     # To scan with a phone during development, use your computer's Wi-Fi IP (see README).
     public_app_url: str = "http://localhost:3000"
 
+    # --- Phase 6: background jobs, email, SMS, scheduled tasks ---
+    # "queue" = hand slow work (emails, SMS) to the worker through Redis (needs REDIS_URL).
+    # "inline" = do it right away inside the request (tests; or no Redis available).
+    jobs_mode: str = "queue"
+    # Email: console (prints to the terminal) | resend | smtp | memory (tests)
+    email_backend: str = "console"
+    email_from: str = "Paper Tracker <no-reply@papertracker.local>"
+    resend_api_key: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_use_tls: bool = True
+    # SMS: console | arkesel | hubtel | memory (tests)
+    sms_backend: str = "console"
+    sms_sender_id: str = "PaperTrack"  # max 11 characters, must be registered with the provider
+    arkesel_api_key: str = ""
+    hubtel_client_id: str = ""
+    hubtel_client_secret: str = ""
+    # Scheduled tasks (hours are in each organization's own timezone)
+    reminder_hour: int = 8  # daily overdue + unacknowledged reminders at 08:00
+    weekly_summary_weekday: int = 0  # 0 = Monday
+    weekly_summary_hour: int = 8
+    unacknowledged_after_hours: int = 24  # remind recipients after this long
+    overdue_escalation_days: int = 3  # after this many days overdue, also tell dept head + admins
+    dashboard_cache_seconds: int = 60
+
     @model_validator(mode="after")
     def _refuse_dev_secret_in_production(self) -> "Settings":
         if self.environment == "production" and self.jwt_secret == DEV_JWT_SECRET:

@@ -33,6 +33,7 @@ from app.repositories.token import PasswordResetRepository, RefreshTokenReposito
 from app.repositories.user import UserAccountRepository
 from app.schemas.auth import SignupRequest, TokenResponse
 from app.services.audit import log_action
+from app.workers.queue import enqueue
 
 log = logging.getLogger("app.auth")
 
@@ -121,6 +122,16 @@ class AuthService:
         )
         self.db.commit()
         log.info("signup", extra={"extra_fields": {"organization_id": str(org.id), "user_id": str(user.id)}})
+        enqueue(
+            "send_email",
+            template="welcome",
+            context={
+                "to": user.email,
+                "user_name": user.full_name,
+                "org_name": org.name,
+                "link_url": get_settings().frontend_url,
+            },
+        )
         return tokens
 
     def login(self, email: str, password: str) -> TokenResponse:
@@ -207,9 +218,19 @@ class AuthService:
         )
         self.db.commit()
         link = f"{get_settings().frontend_url}/reset-password?token={raw}"
-        # TODO(Phase 6): email this link instead of logging it. Never log it in production.
-        if get_settings().environment != "production":
-            log.info("password reset link", extra={"extra_fields": {"email": user.email, "link": link}})
+        # Emailed in the background. With EMAIL_BACKEND=console the email (and link) is printed.
+        enqueue(
+            "send_email",
+            template="password_reset",
+            context={
+                "to": user.email,
+                "user_name": user.full_name,
+                "org_name": user.organization.name,
+                "org_logo_url": user.organization.logo_url,
+                "link_url": link,
+                "minutes": get_settings().password_reset_minutes,
+            },
+        )
 
     def reset_password(self, raw_token: str, new_password: str) -> None:
         stored = PasswordResetRepository(self.db).get_by_hash(hash_token(raw_token))

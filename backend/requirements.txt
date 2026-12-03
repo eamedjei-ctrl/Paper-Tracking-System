@@ -20,3 +20,6 @@ qrcode[pil]==8.2          # QR code images
 pillow==13.0.0            # image drawing (label stickers)
 reportlab==5.1.3          # PDF labels
 boto3==1.44.18            # Amazon S3 / Cloudflare R2 client
+# Phase 6: background jobs + email templates
+arq==0.28.0               # job queue + scheduled tasks on Redis
+jinja2==3.1.6             # HTML / text email templates

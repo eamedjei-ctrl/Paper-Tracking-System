@@ -13,7 +13,8 @@ SQLAlchemy starts one automatically at the first change in a request. In transfe
     d) db.commit()   <- only here do all three become permanent, in one go
 If anything raises an error before (d), we call db.rollback(), which throws away a), b) and c).
 The database then looks exactly as if nothing had happened: no half-finished transfer.
-Notifications are sent only AFTER the commit, so nobody is told about a transfer that failed.
+Notifications are sent only AFTER the commit, so nobody is told about a transfer that failed,
+and a failing email/SMS provider can never undo the transfer (notify() never raises).
 """
 
 import uuid
@@ -28,7 +29,7 @@ from app.core.tenancy import Tenant
 from app.db.base import utcnow
 from app.db.timeutil import as_utc
 from app.models.document import Document
-from app.models.enums import DocumentStatus, MovementStatus, UserRole
+from app.models.enums import DocumentStatus, MovementStatus, NotificationEvent, UserRole
 from app.models.movement import Movement
 from app.models.user import User
 from app.repositories.document import DocumentRepository
@@ -36,7 +37,7 @@ from app.repositories.movement import MovementRepository
 from app.repositories.user import UserRepository
 from app.schemas.movement import MovementOut, RejectRequest, TransferRequest
 from app.services import audit
-from app.services.notifications import Notice, notify
+from app.services.notifications import notify, short_name
 
 
 def humanize(seconds: int | None) -> str | None:
@@ -110,9 +111,13 @@ class MovementService:
         if mv.status != MovementStatus.PENDING:
             raise Conflict(f"This transfer is already {MovementStatus(mv.status).value}", code="transfer_not_pending")
 
-    def _notify(self, user_id: uuid.UUID, type_: str, title: str, message: str, doc: Document) -> None:
-        notice = Notice(self.tenant.organization_id, user_id, type_, title, message, f"/documents/{doc.id}")
-        notify(self.db, notice)
+    def _notify(self, user_id: uuid.UUID, event: NotificationEvent, doc: Document, **data) -> None:
+        """Tell one person (in-app / email / SMS per their preferences). Runs after the commit."""
+        data = {"tracking_number": doc.tracking_number, "title": doc.title, "link": f"/documents/{doc.id}", **data}
+        for key in ("sender", "receiver"):
+            if key in data:
+                data[f"{key}_short"] = short_name(data[key])
+        notify(self.db, self.users.get(user_id), event, data)
 
     # ---------- transfer ----------
     def transfer(self, actor: User, document_id: uuid.UUID, data: TransferRequest) -> Movement:
@@ -150,13 +155,7 @@ class MovementService:
             self._audit(actor, "movement.transferred", mv, doc, {"remarks": data.remarks})  # c) audit
 
         self._in_one_transaction(work)
-        self._notify(
-            recipient.id,
-            "transfer_received",
-            "Document sent to you",
-            f"{actor.full_name} sent you {doc.title} ({doc.tracking_number})",
-            doc,
-        )
+        self._notify(recipient.id, NotificationEvent.DOCUMENT_SENT, doc, sender=actor.full_name, remarks=data.remarks)
         return mv
 
     # ---------- acknowledge / reject / cancel ----------
@@ -181,13 +180,7 @@ class MovementService:
             self._audit(actor, "movement.acknowledged", mv, doc)
 
         self._in_one_transaction(work)
-        self._notify(
-            mv.moved_by,
-            "transfer_acknowledged",
-            "Receipt confirmed",
-            f"{actor.full_name} confirmed receipt of {doc.tracking_number}",
-            doc,
-        )
+        self._notify(mv.moved_by, NotificationEvent.TRANSFER_ACKNOWLEDGED, doc, receiver=actor.full_name)
         return mv
 
     def reject(self, actor: User, movement_id: uuid.UUID, data: RejectRequest) -> Movement:
@@ -205,11 +198,7 @@ class MovementService:
 
         self._in_one_transaction(work)
         self._notify(
-            mv.moved_by,
-            "transfer_rejected",
-            "Transfer rejected",
-            f"{actor.full_name} rejected {doc.tracking_number}: {data.reason}",
-            doc,
+            mv.moved_by, NotificationEvent.TRANSFER_REJECTED, doc, receiver=actor.full_name, reason=data.reason
         )
         return mv
 
@@ -226,13 +215,7 @@ class MovementService:
             self._audit(actor, "movement.cancelled", mv, doc)
 
         self._in_one_transaction(work)
-        self._notify(
-            mv.to_user_id,
-            "transfer_cancelled",
-            "Transfer cancelled",
-            f"{actor.full_name} cancelled sending {doc.tracking_number} to you",
-            doc,
-        )
+        self._notify(mv.to_user_id, NotificationEvent.TRANSFER_CANCELLED, doc, sender=actor.full_name)
         return mv
 
     # ---------- reading ----------

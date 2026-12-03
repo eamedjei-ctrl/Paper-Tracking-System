@@ -1,0 +1,7 @@
+{% extends "base.txt" %}{% block body %}
+Hello {{ user_name }},
+
+Welcome to Paper Tracker! Your organization {{ org_name }} is ready. Your free trial has started.
+
+Open Paper Tracker: {{ link_url }}
+{% endblock %}
